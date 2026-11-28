@@ -65,29 +65,29 @@ export default function AdminBlog() {
         {items.map((p) => (
           <div
             key={p.id}
-            className="grid grid-cols-12 gap-4 items-center bg-ink-700/50 border border-white/[0.06] rounded-2xl p-4"
+            className="grid min-w-0 grid-cols-[72px_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-white/[0.06] bg-ink-700/50 p-3 sm:gap-4 sm:p-4 md:grid-cols-12"
           >
-            <img src={p.cover_image} alt={p.title} className="col-span-3 md:col-span-2 aspect-video object-cover rounded-lg" />
-            <div className="col-span-9 md:col-span-7">
+            <img src={p.cover_image} alt={p.title} className="col-span-1 aspect-video w-full rounded-lg object-cover md:col-span-2" />
+            <div className="col-span-1 min-w-0 md:col-span-7">
               <p className="text-orange_impact text-[10px] uppercase tracking-[0.2em] font-ui">
                 {p.category} · {p.published ? "Published" : "Draft"}
               </p>
               <h3 className="font-display font-bold text-lg line-clamp-1">{p.title}</h3>
               <p className="text-white/55 text-sm font-inter line-clamp-1">{p.excerpt}</p>
             </div>
-            <div className="col-span-12 md:col-span-3 flex gap-2 justify-end">
+            <div className="col-span-2 flex min-w-0 flex-wrap justify-end gap-2 border-t border-white/[0.06] pt-3 md:col-span-3 md:border-0 md:pt-0">
               <button
                 onClick={() => {
                   setForm({ ...EMPTY, ...p });
                   setEditing(p.id);
                 }}
-                className="inline-flex items-center gap-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full px-3 py-1.5 text-xs font-ui"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-4 text-xs font-ui hover:bg-white/10"
               >
                 <Pencil className="w-3 h-3" /> Edit
               </button>
               <button
                 onClick={() => onDelete(p.id)}
-                className="inline-flex items-center gap-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-full px-3 py-1.5 text-xs font-ui"
+                aria-label={`Delete post ${p.title}`} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-red-500/20 bg-red-500/10 px-3 text-xs font-ui text-red-400 hover:bg-red-500/20"
               >
                 <Trash2 className="w-3 h-3" />
               </button>
@@ -97,12 +97,12 @@ export default function AdminBlog() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md grid place-items-center p-4">
-          <div className="bg-ink-800 border border-white/10 rounded-3xl w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-8 relative">
-            <button onClick={() => setEditing(null)} className="absolute top-4 right-4 text-white/60">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-2 backdrop-blur-md sm:p-4">
+          <div className="bg-ink-800 border border-white/10 rounded-3xl w-full max-w-3xl max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain p-4 sm:max-h-[calc(100dvh-2rem)] sm:p-8 relative">
+            <button onClick={() => setEditing(null)} aria-label="Close editor" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full text-white/60 hover:bg-white/5 hover:text-white sm:right-4 sm:top-4">
               <X className="w-5 h-5" />
             </button>
-            <h2 className="font-display text-3xl font-black tracking-tighter mb-6">
+            <h2 className="pr-12 font-display text-2xl font-black tracking-tight mb-6 sm:text-3xl">
               {editing === "new" ? "New post" : "Edit post"}
             </h2>
             <div className="grid md:grid-cols-2 gap-5">
