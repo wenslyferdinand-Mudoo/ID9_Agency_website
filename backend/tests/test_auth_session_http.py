@@ -315,9 +315,9 @@ def test_admin_overview_returns_exact_aggregate_counts_without_exposing_records(
         {"id": "b-3", "published": False},
     ])
     database.contacts.docs.extend(
-        [{"id": f"c-{index}", "read": index % 2 == 0,
-          "email_status": "failed" if index in (1, 4) else "sent",
-          "email": f"private-{index}@example.test", "message": "private"}}
+        {"id": f"c-{index}", "read": index % 2 == 0,
+         "email_status": "failed" if index in (1, 4) else "sent",
+         "email": f"private-{index}@example.test", "message": "private"}
         for index in range(503)
     )
 
