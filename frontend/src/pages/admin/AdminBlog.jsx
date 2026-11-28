@@ -47,14 +47,14 @@ export default function AdminBlog() {
 
   return (
     <div data-testid="admin-blog">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="font-display text-4xl md:text-5xl font-black tracking-tighter">Journal</h1>
+      <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:mb-8 sm:flex-row sm:items-center">
+        <h1 className="font-display text-3xl font-black tracking-tight sm:text-4xl md:text-5xl">Journal</h1>
         <button
           onClick={() => {
             setForm(EMPTY);
             setEditing("new");
           }}
-          className="inline-flex items-center gap-2 bg-orange_impact text-ink-900 font-ui font-semibold px-5 py-2.5 rounded-full"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-orange_impact px-5 py-2.5 font-ui text-sm font-semibold text-ink-900 sm:w-auto"
           data-testid="admin-blog-new"
         >
           <Plus className="w-4 h-4" /> New post
@@ -98,7 +98,7 @@ export default function AdminBlog() {
 
       {editing && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md grid place-items-center p-4">
-          <div className="bg-ink-800 border border-white/10 rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-8 relative">
+          <div className="bg-ink-800 border border-white/10 rounded-3xl w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-8 relative">
             <button onClick={() => setEditing(null)} className="absolute top-4 right-4 text-white/60">
               <X className="w-5 h-5" />
             </button>
@@ -130,13 +130,13 @@ export default function AdminBlog() {
                 Featured
               </label>
             </div>
-            <div className="flex justify-end gap-3 mt-8">
-              <button onClick={() => setEditing(null)} className="text-white/60 px-5 py-2 font-ui">
+            <div className="mt-8 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+              <button onClick={() => setEditing(null)} className="min-h-11 px-5 py-2 font-ui text-sm text-white/70">
                 Cancel
               </button>
               <button
                 onClick={onSave}
-                className="bg-orange_impact text-ink-900 font-ui font-semibold px-6 py-2.5 rounded-full"
+                className="min-h-11 rounded-full bg-orange_impact px-6 py-2.5 font-ui text-sm font-semibold text-ink-900"
                 data-testid="admin-blog-save"
               >
                 Save
@@ -156,7 +156,7 @@ function I({ label, value, onChange, full }) {
       <input
         value={value || ""}
         onChange={onChange}
-        className="w-full bg-ink-700/60 border border-white/10 rounded-lg px-3 py-2 font-inter outline-none focus:border-orange_impact"
+        className="min-h-11 w-full rounded-lg border border-white/10 bg-ink-700/60 px-3 py-2 font-inter outline-none focus:border-orange_impact"
       />
     </div>
   );
@@ -169,7 +169,7 @@ function T({ label, value, onChange, full, rows = 4 }) {
         value={value || ""}
         onChange={onChange}
         rows={rows}
-        className="w-full bg-ink-700/60 border border-white/10 rounded-lg px-3 py-2 font-inter outline-none focus:border-orange_impact"
+        className="min-h-11 w-full rounded-lg border border-white/10 bg-ink-700/60 px-3 py-2 font-inter outline-none focus:border-orange_impact"
       />
     </div>
   );

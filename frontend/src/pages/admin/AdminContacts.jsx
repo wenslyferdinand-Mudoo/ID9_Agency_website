@@ -24,88 +24,139 @@ export default function AdminContacts() {
   };
 
   return (
-    <div data-testid="admin-contacts">
-      <h1 className="font-display text-4xl md:text-5xl font-black tracking-tighter mb-8">
-        Submissions
-      </h1>
+    <section className="min-w-0" data-testid="admin-contacts">
+      <div className="mb-6 flex flex-col gap-2 sm:mb-8">
+        <p className="font-ui text-[11px] font-semibold uppercase tracking-[0.2em] text-orange_impact">
+          ID9 studio · Inbox
+        </p>
+        <h1 className="font-display text-3xl font-black tracking-tight sm:text-4xl md:text-5xl">
+          Submissions
+        </h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-white/50">
+          Review incoming project requests and follow up with prospective clients.
+        </p>
+      </div>
+
       <div className="space-y-3">
         {items.length === 0 && (
-          <p className="text-white/50 font-ui">No submissions yet.</p>
+          <div className="rounded-2xl border border-white/[0.07] bg-ink-700/40 px-5 py-8 text-center text-sm text-white/50">
+            No submissions yet.
+          </div>
         )}
         {items.map((c) => (
           <details
             key={c.id}
-            className="group bg-ink-700/50 border border-white/[0.06] rounded-2xl overflow-hidden"
+            className="group min-w-0 overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-700/50 transition-colors open:border-white/15"
           >
-            <summary className="grid grid-cols-12 gap-4 items-center p-5 cursor-pointer list-none">
-              <div className="col-span-12 md:col-span-4">
-                <div className="flex items-center gap-2">
-                  {!c.read && <span className="w-2 h-2 rounded-full bg-orange_impact animate-pulse" />}
-                  <p className="font-display font-bold">{c.name}</p>
+            <summary className="grid min-w-0 cursor-pointer list-none grid-cols-1 gap-3 p-4 marker:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange_impact sm:grid-cols-12 sm:items-center sm:gap-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+              <div className="min-w-0 sm:col-span-5">
+                <div className="flex min-w-0 items-center gap-2">
+                  {!c.read && (
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-orange_impact"
+                      aria-label="Unread submission"
+                      title="Unread"
+                    />
+                  )}
+                  <p className="truncate font-display font-bold">{c.name}</p>
                 </div>
-                <p className="text-white/55 text-sm font-inter">{c.email}</p>
+                <p className="break-all text-sm text-white/55">{c.email}</p>
               </div>
-              <div className="col-span-6 md:col-span-3 text-sm font-ui">
-                <p className="text-white/70">{c.service || "—"}</p>
-                <p className="text-white/40 text-xs">{c.budget || "—"}</p>
+
+              <div className="grid min-w-0 grid-cols-2 gap-3 sm:col-span-4 sm:grid-cols-1 sm:gap-1">
+                <div className="min-w-0">
+                  <p className="mb-1 text-[10px] font-ui uppercase tracking-[0.16em] text-white/35 sm:hidden">
+                    Service
+                  </p>
+                  <p className="break-words text-sm text-white/75">{c.service || "—"}</p>
+                  <p className="break-words text-xs text-white/40">{c.budget || "—"}</p>
+                </div>
+                <div className="min-w-0 sm:hidden">
+                  <p className="mb-1 text-[10px] font-ui uppercase tracking-[0.16em] text-white/35">
+                    Received
+                  </p>
+                  <p className="text-xs leading-relaxed text-white/50">
+                    {new Date(c.created_at).toLocaleString()}
+                  </p>
+                </div>
               </div>
-              <div className="col-span-6 md:col-span-3 text-xs text-white/50 font-ui">
+
+              <div className="hidden min-w-0 text-xs text-white/50 sm:col-span-3 sm:block">
                 {new Date(c.created_at).toLocaleString()}
               </div>
-              <div className="col-span-12 md:col-span-2 flex gap-2 justify-end">
-                {!c.read && (
+
+              <div className="flex min-w-0 items-center justify-between gap-2 border-t border-white/[0.06] pt-3 sm:col-span-12 sm:justify-end sm:border-0 sm:pt-0 md:col-span-12 lg:col-span-12">
+                <span className="text-xs text-white/40 sm:hidden">Open to view details</span>
+                <div className="flex items-center gap-2">
+                  {!c.read && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        markRead(c.id);
+                      }}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 text-xs font-ui text-white/80 transition-colors hover:bg-white/10"
+                      aria-label={`Mark submission from ${c.name} as read`}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>Mark read</span>
+                    </button>
+                  )}
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.preventDefault();
-                      markRead(c.id);
+                      e.stopPropagation();
+                      remove(c.id);
                     }}
-                    className="inline-flex items-center gap-1 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full px-3 py-1.5 text-xs font-ui"
+                    className="grid h-11 w-11 place-items-center rounded-full border border-red-500/20 bg-red-500/10 text-red-400 transition-colors hover:bg-red-500/20"
+                    aria-label={`Delete submission from ${c.name}`}
+                    title="Delete submission"
                   >
-                    <CheckCircle2 className="w-3 h-3" /> Mark read
+                    <Trash2 className="h-4 w-4" />
                   </button>
-                )}
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    remove(c.id);
-                  }}
-                  className="inline-flex items-center gap-1 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-full px-3 py-1.5 text-xs font-ui"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
+                </div>
               </div>
             </summary>
-            <div className="px-5 pb-5 border-t border-white/5 pt-4 grid md:grid-cols-3 gap-4">
-              <div className="md:col-span-2">
-                <p className="text-white/40 text-xs uppercase tracking-[0.2em] font-ui mb-2">Message</p>
-                <p className="text-white/80 font-inter whitespace-pre-wrap">{c.message}</p>
+
+            <div className="grid min-w-0 gap-5 border-t border-white/[0.06] px-4 pb-5 pt-4 sm:grid-cols-3 sm:px-5">
+              <div className="min-w-0 sm:col-span-2">
+                <p className="mb-2 font-ui text-[10px] uppercase tracking-[0.2em] text-white/40">
+                  Message
+                </p>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-white/80">
+                  {c.message}
+                </p>
               </div>
-              <div className="space-y-3 text-sm font-ui">
+              <div className="min-w-0 space-y-4 text-sm font-ui">
                 <div>
-                  <p className="text-white/40 text-xs uppercase tracking-[0.2em] mb-1">WhatsApp</p>
-                  <p className="text-white/80">{c.whatsapp || "—"}</p>
+                  <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-white/40">
+                    WhatsApp
+                  </p>
+                  <p className="break-words text-white/80">{c.whatsapp || "—"}</p>
                 </div>
                 <div>
-                  <p className="text-white/40 text-xs uppercase tracking-[0.2em] mb-1">Deadline</p>
-                  <p className="text-white/80">{c.deadline || "—"}</p>
+                  <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-white/40">
+                    Deadline
+                  </p>
+                  <p className="break-words text-white/80">{c.deadline || "—"}</p>
                 </div>
-                <div className="flex flex-col gap-2 pt-2">
+                <div className="flex flex-col gap-2 pt-1">
                   <a
-                    href={`mailto:${c.email}?subject=ID9_AGENCY — Re: ${
-                      c.service || "your project"
-                    }`}
-                    className="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-3 py-1.5"
+                    href={`mailto:${c.email}?subject=ID9_AGENCY — Re: ${c.service || "your project"}`}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 text-sm text-white/85 transition-colors hover:bg-white/10"
                   >
-                    <Mail className="w-3 h-3" /> Reply by email
+                    <Mail className="h-4 w-4" /> Reply by email
                   </a>
                   {c.whatsapp && (
                     <a
                       href={whatsappLink(`Hello ${c.name}, this is ID9_AGENCY following up on your message.`)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 bg-orange_impact/15 border border-orange_impact/30 text-orange_impact rounded-full px-3 py-1.5"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-orange_impact/30 bg-orange_impact/15 px-4 text-sm text-orange_impact transition-colors hover:bg-orange_impact/20"
                     >
-                      <MessageCircle className="w-3 h-3" /> WhatsApp
+                      <MessageCircle className="h-4 w-4" /> WhatsApp
                     </a>
                   )}
                 </div>
@@ -114,6 +165,6 @@ export default function AdminContacts() {
           </details>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
