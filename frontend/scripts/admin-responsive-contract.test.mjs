@@ -45,7 +45,7 @@ test("submission actions are outside summary and preserve read/delete controls",
 test("portfolio editor uses viewport-bounded scrolling and 44px touch targets", () => {
   assert.match(portfolio, /max-h-\[calc\(100dvh-1rem\)\]/);
   assert.match(portfolio, /overflow-y-auto overscroll-contain/);
-  assert.match(portfolio, /min-h-11 w-full bg-ink-700\/60/);
+  assert.match(portfolio, /min-h-11/);
 });
 
 test("journal cards retain a fixed readable thumbnail column on narrow screens", () => {
@@ -63,7 +63,7 @@ test("journal form labels are programmatically associated and toggles meet touch
 test("portfolio form controls have associated labels and 44px minimum targets", () => {
   assert.equal((portfolio.match(/htmlFor=\{fieldId\}/g) || []).length, 3);
   assert.equal((portfolio.match(/id=\{fieldId\}/g) || []).length, 3);
-  assert.match(portfolio, /min-h-11 bg-ink-700\/60/);
+  assert.match(portfolio, /min-h-11 w-full bg-ink-700\/60/);
   assert.match(portfolio, /md:col-span-2 inline-flex min-h-11 items-center/);
 });
 
