@@ -531,6 +531,23 @@ async def delete_contact(contact_id: str, current=Depends(get_current_admin)):
     return {"ok": True}
 
 
+# ---------- Admin dashboard ----------
+@api_router.get("/admin/overview")
+async def admin_overview(current=Depends(get_current_admin)):
+    """Return aggregate-only admin metrics without loading or exposing records."""
+    submissions_total = await db.contacts.count_documents({})
+    submissions_read = await db.contacts.count_documents({"read": True})
+    return {
+        "portfolio_api_records": await db.portfolio.count_documents({}),
+        "journal_published": await db.blog.count_documents({"published": True}),
+        "journal_drafts": await db.blog.count_documents({"published": False}),
+        "submissions_total": submissions_total,
+        "submissions_unread": max(0, submissions_total - submissions_read),
+        "email_notifications_failed": await db.contacts.count_documents({"email_status": "failed"}),
+        "generated_at": utc_now_iso(),
+    }
+
+
 # ---------- Portfolio ----------
 @api_router.get("/portfolio", response_model=List[PortfolioItem])
 async def list_portfolio(category: Optional[str] = None, featured: Optional[bool] = None):
