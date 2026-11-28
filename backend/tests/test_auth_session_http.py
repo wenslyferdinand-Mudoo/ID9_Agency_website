@@ -359,6 +359,39 @@ def test_blog_create_defaults_to_draft_and_admin_can_retrieve_it(api):
     assert body["items"][0]["published"] is False
 
 
+def test_draft_becomes_public_only_after_explicit_admin_publish(api):
+    client, database, _ = api
+    access, _ = login(client)
+    payload = {
+        "title": "Explicit publication workflow",
+        "category": "News",
+        "excerpt": "Publication test",
+        "content": "Editorial content",
+        "cover_image": "https://example.test/publication.jpg",
+    }
+
+    created = client.post("/api/blog", json=payload, headers=bearer(access))
+    assert created.status_code == 200, created.text
+    article = created.json()
+    assert article["published"] is False
+    assert client.get(f"/api/blog/{article['slug']}").status_code == 404
+
+    published_payload = {**payload, "published": True}
+    published = client.put(
+        f"/api/blog/{article['id']}",
+        json=published_payload,
+        headers=bearer(access),
+    )
+    assert published.status_code == 200, published.text
+    assert published.json()["published"] is True
+
+    public_list = client.get("/api/blog")
+    assert [item["id"] for item in public_list.json()] == [article["id"]]
+    public_detail = client.get(f"/api/blog/{article['slug']}")
+    assert public_detail.status_code == 200
+    assert public_detail.json()["published"] is True
+
+
 def test_admin_blog_listing_enforces_role_and_supports_filters_and_pagination(api):
     client, database, _ = api
     access, _ = login(client)
