@@ -154,7 +154,7 @@ export default function AdminPortfolio() {
               <Textarea label="Strategy" value={form.strategy} onChange={set("strategy")} />
               <Input label="Outcome" value={form.outcome} onChange={set("outcome")} full />
               <Input label="Testimonial" value={form.testimonial} onChange={set("testimonial")} full />
-              <label className="md:col-span-2 inline-flex items-center gap-2 text-sm font-ui">
+              <label className="md:col-span-2 inline-flex min-h-11 items-center gap-2 text-sm font-ui">
                 <input
                   type="checkbox"
                   checked={!!form.featured}
@@ -183,10 +183,12 @@ export default function AdminPortfolio() {
 }
 
 function Input({ label, value, onChange, full }) {
+  const fieldId = `admin-portfolio-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className={full ? "md:col-span-2" : ""}>
-      <label className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
+      <label htmlFor={fieldId} className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
       <input
+        id={fieldId}
         value={value || ""}
         onChange={onChange}
         className="min-h-11 w-full rounded-lg border border-white/10 bg-ink-700/60 px-3 py-2 font-inter outline-none focus:border-orange_impact"
@@ -195,10 +197,12 @@ function Input({ label, value, onChange, full }) {
   );
 }
 function Textarea({ label, value, onChange, full }) {
+  const fieldId = `admin-portfolio-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className={full ? "md:col-span-2" : ""}>
-      <label className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
+      <label htmlFor={fieldId} className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
       <textarea
+        id={fieldId}
         value={value || ""}
         onChange={onChange}
         rows={3}
@@ -208,10 +212,12 @@ function Textarea({ label, value, onChange, full }) {
   );
 }
 function Select({ label, value, onChange, options, full }) {
+  const fieldId = `admin-portfolio-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className={full ? "md:col-span-2" : ""}>
-      <label className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
+      <label htmlFor={fieldId} className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
       <select
+        id={fieldId}
         value={value || ""}
         onChange={onChange}
         className="w-full bg-ink-700/60 border border-white/10 rounded-lg px-3 py-2 font-inter outline-none focus:border-orange_impact"
