@@ -10,6 +10,37 @@ const NAV = [
   { to: "/admin/contacts", label: "Submissions", icon: Mail },
 ];
 
+function NavigationLinks({ mobile = false }) {
+  return NAV.map((item) => {
+    const Icon = item.icon;
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end}
+        aria-label={item.label}
+        className={({ isActive }) =>
+          mobile
+            ? `group flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-sm font-ui transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange_impact ${
+                isActive
+                  ? "border-orange_impact/40 bg-orange_impact/10 text-white"
+                  : "border-white/[0.07] bg-white/[0.025] text-white/65 hover:border-white/15 hover:bg-white/[0.06] hover:text-white"
+              }`
+            : `flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-ui transition-colors ${
+                isActive
+                  ? "border-white/10 bg-white/[0.08] text-white"
+                  : "border-transparent text-white/60 hover:border-white/[0.06] hover:bg-white/[0.05] hover:text-white"
+              }`
+        }
+        data-testid={`admin-nav-${item.label.toLowerCase()}`}
+      >
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">{item.label}</span>
+      </NavLink>
+    );
+  });
+}
+
 export default function AdminLayout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
@@ -17,86 +48,89 @@ export default function AdminLayout() {
     logout();
     nav("/admin/login");
   };
+
   return (
-    <div className="min-h-screen bg-ink-900 grid grid-cols-1 md:grid-cols-[260px_1fr]" data-testid="admin-layout">
-      <aside className="hidden md:flex flex-col border-r border-white/[0.06] p-6 sticky top-0 h-screen">
-        <div className="flex items-center gap-3 mb-12">
-          <Logo className="w-9 h-9" />
+    <div
+      className="min-h-screen min-h-[100dvh] w-full overflow-x-clip bg-ink-900 text-white md:grid md:grid-cols-[250px_minmax(0,1fr)]"
+      data-testid="admin-layout"
+    >
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/[0.06] p-6 md:flex">
+        <div className="mb-10 flex items-center gap-3">
+          <Logo className="h-9 w-9 shrink-0" />
           <p className="font-display font-black tracking-tight">
             ID9<span className="text-orange_impact">_</span>ADMIN
           </p>
         </div>
-        <nav className="space-y-1">
-          {NAV.map((n) => {
-            const Icon = n.icon;
-            return (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                end={n.end}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-xl font-ui text-sm transition-colors ${
-                    isActive
-                      ? "bg-white/8 text-white border border-white/10"
-                      : "text-white/60 hover:text-white hover:bg-white/5"
-                  }`
-                }
-                data-testid={`admin-nav-${n.label.toLowerCase()}`}
-              >
-                <Icon className="w-4 h-4" />
-                {n.label}
-              </NavLink>
-            );
-          })}
+
+        <nav aria-label="Admin navigation" className="space-y-1">
+          <NavigationLinks />
         </nav>
-        <div className="mt-auto pt-6 border-t border-white/[0.06] text-sm font-ui">
-          <p className="text-white/40 text-xs mb-3">{user?.email}</p>
+
+        <div className="mt-auto min-w-0 border-t border-white/[0.06] pt-5 font-ui text-sm">
+          <p className="mb-4 truncate text-xs text-white/45" title={user?.email}>
+            {user?.email}
+          </p>
           <a
             href="/"
-            className="flex items-center gap-2 text-white/70 hover:text-orange_impact mb-3"
+            className="mb-4 flex min-h-11 items-center gap-2 text-white/70 transition-colors hover:text-orange_impact"
           >
-            <ExternalLink className="w-4 h-4" /> Visit site
+            <ExternalLink className="h-4 w-4" aria-hidden="true" /> Visit site
           </a>
           <button
             onClick={onLogout}
-            className="flex items-center gap-2 text-white/70 hover:text-orange_impact"
+            className="flex min-h-11 items-center gap-2 text-white/70 transition-colors hover:text-orange_impact"
             data-testid="admin-logout"
           >
-            <LogOut className="w-4 h-4" /> Sign out
+            <LogOut className="h-4 w-4" aria-hidden="true" /> Sign out
           </button>
         </div>
       </aside>
 
-      {/* mobile top bar */}
-      <div className="md:hidden flex items-center justify-between p-4 border-b border-white/[0.06] sticky top-0 bg-ink-900/90 backdrop-blur z-40">
-        <div className="flex items-center gap-2">
-          <Logo className="w-7 h-7" />
-          <p className="font-display font-black">ID9 ADMIN</p>
-        </div>
-        <button onClick={onLogout} className="text-white/70 text-sm font-ui">
-          Sign out
-        </button>
-      </div>
-      <div className="md:hidden flex gap-2 p-3 overflow-x-auto border-b border-white/[0.06]">
-        {NAV.map((n) => (
-          <NavLink
-            key={n.to}
-            to={n.to}
-            end={n.end}
-            className={({ isActive }) =>
-              `whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-ui ${
-                isActive ? "bg-orange_impact text-ink-900" : "bg-white/5 text-white/70"
-              }`
-            }
-          >
-            {n.label}
-          </NavLink>
-        ))}
-      </div>
+      <div className="min-w-0">
+        <header className="safe-top sticky top-0 z-40 flex min-h-16 items-center justify-between gap-3 border-b border-white/[0.07] bg-ink-900/95 px-4 py-3 backdrop-blur-xl md:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Logo className="h-8 w-8 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-display text-sm font-black leading-tight tracking-tight">
+                ID9<span className="text-orange_impact">_</span>ADMIN
+              </p>
+              <p className="max-w-[48vw] truncate text-[11px] text-white/45" title={user?.email}>
+                {user?.email}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <a
+              href="/"
+              aria-label="Visit public website"
+              className="grid h-11 w-11 place-items-center rounded-xl text-white/65 transition-colors hover:bg-white/5 hover:text-white"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+            <button
+              onClick={onLogout}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/10 px-3 text-xs font-ui text-white/75 transition-colors hover:bg-white/5 hover:text-white"
+              data-testid="admin-logout"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>Sign out</span>
+            </button>
+          </div>
+        </header>
 
-      <main className="p-6 md:p-10 overflow-x-hidden">
-        <Outlet />
-      </main>
+        <nav
+          aria-label="Admin navigation"
+          className="grid grid-cols-2 gap-2 border-b border-white/[0.06] bg-ink-900 px-4 py-3 md:hidden"
+        >
+          <NavigationLinks mobile />
+        </nav>
+
+        <main className="min-h-[calc(100dvh-4rem)] min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:px-8 md:py-10 lg:px-10">
+          <div className="mx-auto w-full max-w-[1440px] min-w-0">
+            <Outlet />
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
