@@ -1,33 +1,58 @@
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import api, { formatApiError } from "@/lib/api";
 
 const AuthCtx = createContext(null);
 
+function getLoginError(error) {
+  const status = error?.response?.status;
+  const detail = error?.response?.data?.detail;
+
+  if (status === 401) return "Email or password is incorrect.";
+  if (status === 403) return "This account does not have administrator access.";
+  if (status === 429) return "Too many login attempts. Please wait before trying again.";
+  if (status >= 500) return "The authentication service is temporarily unavailable. Please try again later.";
+  if (status) return formatApiError(detail) || `Sign-in failed (HTTP ${status}).`;
+  return "Unable to reach the authentication service. Check your connection and try again.";
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Invalidates older bootstrap/refresh work when login or logout starts.
+  const authOperationRef = useRef(0);
 
   const refresh = useCallback(async () => {
-    const token = localStorage.getItem("id9_token");
-    if (!token) {
+    const tokenAtStart = localStorage.getItem("id9_token");
+    if (!tokenAtStart) {
+      authOperationRef.current += 1;
       setUser(null);
       setLoading(false);
       return;
     }
+
+    const operation = ++authOperationRef.current;
     try {
       const { data } = await api.get("/auth/me");
-      setUser(data);
+      // A login/logout may have completed while this request was in flight.
+      if (authOperationRef.current === operation) setUser(data);
     } catch {
-      localStorage.removeItem("id9_token");
-      setUser(null);
+      // Never let a stale bootstrap request erase a newer login token/session.
+      if (
+        authOperationRef.current === operation &&
+        localStorage.getItem("id9_token") === tokenAtStart
+      ) {
+        localStorage.removeItem("id9_token");
+        setUser(null);
+      }
     } finally {
-      setLoading(false);
+      if (authOperationRef.current === operation) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     refresh();
     const expire = () => {
+      authOperationRef.current += 1;
       setUser(null);
       setLoading(false);
     };
@@ -36,17 +61,24 @@ export function AuthProvider({ children }) {
   }, [refresh]);
 
   const login = async (email, password) => {
+    // Invalidate any initial /auth/me request before starting a new sign-in.
+    authOperationRef.current += 1;
+    setLoading(false);
     try {
       const { data } = await api.post("/auth/login", { email, password });
+      if (!data?.access_token || !data?.user) {
+        throw new Error("The authentication service returned an incomplete sign-in response.");
+      }
       localStorage.setItem("id9_token", data.access_token);
       setUser(data.user);
       return { ok: true };
-    } catch (e) {
-      return { ok: false, error: formatApiError(e.response?.data?.detail) || e.message };
+    } catch (error) {
+      return { ok: false, error: getLoginError(error) };
     }
   };
 
   const logout = async () => {
+    authOperationRef.current += 1;
     try {
       await api.post("/auth/logout", {}, { skipAuthRefresh: true });
     } catch {
@@ -54,6 +86,7 @@ export function AuthProvider({ children }) {
     } finally {
       localStorage.removeItem("id9_token");
       setUser(null);
+      setLoading(false);
     }
   };
 
