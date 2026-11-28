@@ -37,6 +37,9 @@ class FakeCollection:
                 return False
         return True
 
+    async def count_documents(self, query):
+        return sum(1 for doc in self.docs if self.matches(doc, query))
+
     async def find_one(self, query, projection=None):
         for doc in self.docs:
             if self.matches(doc, query):
@@ -296,3 +299,46 @@ def test_cors_preflight_rejects_untrusted_frontend_origin(api):
 
     assert response.status_code == 400
     assert response.headers.get("access-control-allow-origin") is None
+
+
+
+def test_admin_overview_returns_exact_aggregate_counts_without_exposing_records(api):
+    client, database, _ = api
+    assert client.get("/api/admin/overview").status_code == 401
+
+    database.portfolio.docs.extend([
+        {"id": "p-1"}, {"id": "p-2"}, {"id": "p-3"},
+    ])
+    database.blog.docs.extend([
+        {"id": "b-1", "published": True},
+        {"id": "b-2", "published": True},
+        {"id": "b-3", "published": False},
+    ])
+    database.contacts.docs.extend(
+        [{"id": f"c-{index}", "read": index % 2 == 0,
+          "email_status": "failed" if index in (1, 4) else "sent",
+          "email": f"private-{index}@example.test", "message": "private"}}
+        for index in range(503)
+    )
+
+    access, _ = login(client)
+    response = client.get("/api/admin/overview", headers=bearer(access))
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["portfolio_api_records"] == 3
+    assert payload["journal_published"] == 2
+    assert payload["journal_drafts"] == 1
+    assert payload["submissions_total"] == 503
+    assert payload["submissions_unread"] == 251
+    assert payload["email_notifications_failed"] == 2
+    assert isinstance(payload["generated_at"], str)
+    assert "private-1@example.test" not in response.text
+    assert "private" not in response.text
+
+
+def test_admin_overview_rejects_non_admin_role(api):
+    client, database, _ = api
+    access, _ = login(client)
+    database.users.docs[0]["role"] = "editor"
+    response = client.get("/api/admin/overview", headers=bearer(access))
+    assert response.status_code == 403
