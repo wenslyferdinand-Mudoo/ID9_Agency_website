@@ -1,9 +1,9 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import api from "@/lib/api";
-import { AuthProvider, useAuth } from "@/lib/auth";
+import api from "./api";
+import { AuthProvider, useAuth } from "./auth";
 
-jest.mock("@/lib/api", () => ({
+jest.mock("./api", () => ({
   __esModule: true,
   default: {
     get: jest.fn(),
