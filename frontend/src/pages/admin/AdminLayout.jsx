@@ -51,10 +51,10 @@ export default function AdminLayout() {
 
   return (
     <div
-      className="min-h-screen min-h-[100dvh] w-full overflow-x-clip bg-ink-900 text-white md:grid md:grid-cols-[250px_minmax(0,1fr)]"
+      className="min-h-screen min-h-[100dvh] w-full overflow-x-clip bg-ink-900 text-white md:grid lg:grid-cols-[250px_minmax(0,1fr)]"
       data-testid="admin-layout"
     >
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/[0.06] p-6 md:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/[0.06] p-6 lg:flex">
         <div className="mb-10 flex items-center gap-3">
           <Logo className="h-9 w-9 shrink-0" />
           <p className="font-display font-black tracking-tight">
@@ -87,7 +87,7 @@ export default function AdminLayout() {
       </aside>
 
       <div className="min-w-0">
-        <header className="safe-top sticky top-0 z-40 flex min-h-16 items-center justify-between gap-3 border-b border-white/[0.07] bg-ink-900/95 px-4 py-3 backdrop-blur-xl md:hidden">
+        <header className="safe-top sticky top-0 z-40 flex min-h-16 items-center justify-between gap-3 border-b border-white/[0.07] bg-ink-900/95 px-4 py-3 backdrop-blur-xl lg:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo className="h-8 w-8 shrink-0" />
             <div className="min-w-0">
@@ -120,7 +120,7 @@ export default function AdminLayout() {
 
         <nav
           aria-label="Admin navigation"
-          className="grid grid-cols-2 gap-2 border-b border-white/[0.06] bg-ink-900 px-4 py-3 md:hidden"
+          className="grid grid-cols-2 gap-2 border-b border-white/[0.06] bg-ink-900 px-4 py-3 lg:hidden"
         >
           <NavigationLinks mobile />
         </nav>
