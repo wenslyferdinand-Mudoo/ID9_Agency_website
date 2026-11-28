@@ -47,7 +47,7 @@ export default function AdminOverview() {
         </p>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         {tiles.map((tile) => {
           const Icon = tile.icon;
           return (
