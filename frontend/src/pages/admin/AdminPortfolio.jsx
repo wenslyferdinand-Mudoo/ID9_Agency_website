@@ -220,7 +220,7 @@ function Select({ label, value, onChange, options, full }) {
         id={fieldId}
         value={value || ""}
         onChange={onChange}
-        className="w-full bg-ink-700/60 border border-white/10 rounded-lg px-3 py-2 font-inter outline-none focus:border-orange_impact"
+        className="min-h-11 w-full bg-ink-700/60 border border-white/10 rounded-lg px-3 py-2 font-inter outline-none focus:border-orange_impact"
       >
         {options.map((o) => (
           <option key={o} value={o}>
