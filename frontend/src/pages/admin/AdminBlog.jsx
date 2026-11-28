@@ -113,7 +113,7 @@ export default function AdminBlog() {
               <I label="Cover image URL" value={form.cover_image} onChange={set("cover_image")} />
               <I label="Excerpt" value={form.excerpt} onChange={set("excerpt")} full />
               <T label="Content (Markdown-lite: ##, **bold**, lists)" value={form.content} onChange={set("content")} full rows={10} />
-              <label className="inline-flex items-center gap-2 text-sm font-ui">
+              <label className="inline-flex min-h-11 items-center gap-2 text-sm font-ui">
                 <input
                   type="checkbox"
                   checked={!!form.published}
@@ -121,7 +121,7 @@ export default function AdminBlog() {
                 />{" "}
                 Published
               </label>
-              <label className="inline-flex items-center gap-2 text-sm font-ui">
+              <label className="inline-flex min-h-11 items-center gap-2 text-sm font-ui">
                 <input
                   type="checkbox"
                   checked={!!form.featured}
@@ -150,10 +150,12 @@ export default function AdminBlog() {
 }
 
 function I({ label, value, onChange, full }) {
+  const fieldId = `admin-blog-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className={full ? "md:col-span-2" : ""}>
-      <label className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
+      <label htmlFor={fieldId} className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
       <input
+        id={fieldId}
         value={value || ""}
         onChange={onChange}
         className="min-h-11 w-full rounded-lg border border-white/10 bg-ink-700/60 px-3 py-2 font-inter outline-none focus:border-orange_impact"
@@ -162,10 +164,12 @@ function I({ label, value, onChange, full }) {
   );
 }
 function T({ label, value, onChange, full, rows = 4 }) {
+  const fieldId = `admin-blog-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className={full ? "md:col-span-2" : ""}>
-      <label className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
+      <label htmlFor={fieldId} className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
       <textarea
+        id={fieldId}
         value={value || ""}
         onChange={onChange}
         rows={rows}
