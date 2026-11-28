@@ -51,7 +51,7 @@ export default function AdminLayout() {
 
   return (
     <div
-      className="min-h-screen min-h-[100dvh] w-full overflow-x-clip bg-ink-900 text-white md:grid lg:grid-cols-[250px_minmax(0,1fr)]"
+      className="min-h-screen min-h-[100dvh] w-full overflow-x-clip bg-ink-900 text-white lg:grid lg:grid-cols-[250px_minmax(0,1fr)]"
       data-testid="admin-layout"
     >
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/[0.06] p-6 lg:flex">
