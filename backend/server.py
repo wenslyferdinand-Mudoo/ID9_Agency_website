@@ -535,15 +535,28 @@ async def delete_contact(contact_id: str, current=Depends(get_current_admin)):
 @api_router.get("/admin/overview")
 async def admin_overview(current=Depends(get_current_admin)):
     """Return aggregate-only admin metrics without loading or exposing records."""
-    submissions_total = await db.contacts.count_documents({})
-    submissions_read = await db.contacts.count_documents({"read": True})
+    (
+        portfolio_count,
+        journal_published,
+        journal_drafts,
+        submissions_total,
+        submissions_read,
+        email_notifications_failed,
+    ) = await asyncio.gather(
+        db.portfolio.count_documents({}),
+        db.blog.count_documents({"published": True}),
+        db.blog.count_documents({"published": False}),
+        db.contacts.count_documents({}),
+        db.contacts.count_documents({"read": True}),
+        db.contacts.count_documents({"email_status": "failed"}),
+    )
     return {
-        "portfolio_api_records": await db.portfolio.count_documents({}),
-        "journal_published": await db.blog.count_documents({"published": True}),
-        "journal_drafts": await db.blog.count_documents({"published": False}),
+        "portfolio_api_records": portfolio_count,
+        "journal_published": journal_published,
+        "journal_drafts": journal_drafts,
         "submissions_total": submissions_total,
         "submissions_unread": max(0, submissions_total - submissions_read),
-        "email_notifications_failed": await db.contacts.count_documents({"email_status": "failed"}),
+        "email_notifications_failed": email_notifications_failed,
         "generated_at": utc_now_iso(),
     }
 
