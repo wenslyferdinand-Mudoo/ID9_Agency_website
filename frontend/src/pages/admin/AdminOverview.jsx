@@ -158,8 +158,8 @@ export default function AdminOverview() {
           <div className="flex min-w-0 items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" aria-hidden="true" />
             <div>
-              <p className="font-ui text-sm font-semibold text-red-100">Dashboard data unavailable</p>
-              <p className="mt-1 break-words text-xs leading-relaxed text-red-100/70">{error}</p>
+              <p className="font-ui text-sm font-semibold text-red-100">{metrics ? "Refresh failed — showing the last successful snapshot" : "Dashboard data unavailable"}</p>
+              <p className="mt-1 break-words text-xs leading-relaxed text-red-100/70">{error}{metrics && updatedAt ? ` Last successful update: ${formatUpdatedAt(updatedAt)}.` : ""}</p>
             </div>
           </div>
           <button
