@@ -320,6 +320,10 @@ def test_admin_overview_returns_exact_aggregate_counts_without_exposing_records(
          "email": f"private-{index}@example.test", "message": "private"}
         for index in range(503)
     )
+    # Legacy records without a read flag are unread, matching the previous UI behavior.
+    database.contacts.docs.append({
+        "id": "legacy-unread", "email": "legacy@example.test", "message": "private"
+    })
 
     access, _ = login(client)
     response = client.get("/api/admin/overview", headers=bearer(access))
@@ -328,8 +332,8 @@ def test_admin_overview_returns_exact_aggregate_counts_without_exposing_records(
     assert payload["portfolio_api_records"] == 3
     assert payload["journal_published"] == 2
     assert payload["journal_drafts"] == 1
-    assert payload["submissions_total"] == 503
-    assert payload["submissions_unread"] == 251
+    assert payload["submissions_total"] == 504
+    assert payload["submissions_unread"] == 252
     assert payload["email_notifications_failed"] == 2
     assert isinstance(payload["generated_at"], str)
     assert "private-1@example.test" not in response.text
