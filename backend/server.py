@@ -16,7 +16,7 @@ from typing import List, Optional
 
 import bcrypt
 import jwt
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, status
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, status, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -255,7 +255,7 @@ class BlogCreate(BaseModel):
     cover_image: str = Field(min_length=1, max_length=2048)
     author: str = Field(default="ID9 Editorial", max_length=120)
     read_time: str = Field(default="5 min read", max_length=40)
-    published: bool = True
+    published: bool = False
     featured: bool = False
 
 
@@ -583,6 +583,32 @@ async def delete_portfolio(item_id: str, current=Depends(get_current_admin)):
 
 
 # ---------- Blog ----------
+@api_router.get("/admin/blog")
+async def list_admin_blog(
+    category: Optional[str] = None,
+    published: Optional[bool] = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    current=Depends(get_current_admin),
+):
+    """Authenticated editorial listing; unlike public routes, includes drafts."""
+    query: dict = {}
+    if category and category != "all":
+        query["category"] = category
+    if published is not None:
+        query["published"] = published
+
+    total = await db.blog.count_documents(query)
+    items = await (
+        db.blog.find(query, {"_id": 0})
+        .sort([("created_at", -1), ("id", 1)])
+        .skip(offset)
+        .limit(limit)
+        .to_list(length=limit)
+    )
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
 @api_router.get("/blog", response_model=List[BlogPost])
 async def list_blog(category: Optional[str] = None):
     q: dict = {"published": True}
