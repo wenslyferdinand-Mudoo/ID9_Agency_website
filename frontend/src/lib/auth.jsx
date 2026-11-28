@@ -62,10 +62,13 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     // Invalidate any initial /auth/me request before starting a new sign-in.
-    authOperationRef.current += 1;
+    const operation = ++authOperationRef.current;
     setLoading(false);
     try {
       const { data } = await api.post("/auth/login", { email, password });
+      if (authOperationRef.current !== operation) {
+        return { ok: false, error: "This sign-in attempt was superseded. Please try again." };
+      }
       if (!data?.access_token || !data?.user) {
         throw new Error("The authentication service returned an incomplete sign-in response.");
       }
