@@ -54,6 +54,19 @@ test("journal cards retain a fixed readable thumbnail column on narrow screens",
   assert.match(blog, /min-h-11/);
 });
 
+test("journal form labels are programmatically associated and toggles meet touch sizing", async () => {
+  assert.match(blog, /htmlFor=\{fieldId\}/);
+  assert.match(blog, /id=\{fieldId\}/);
+  assert.match(blog, /min-h-11 items-center gap-2 text-sm font-ui/);
+});
+
+test("portfolio form controls have associated labels and 44px minimum targets", () => {
+  assert.equal((portfolio.match(/htmlFor=\{fieldId\}/g) || []).length, 3);
+  assert.equal((portfolio.match(/id=\{fieldId\}/g) || []).length, 3);
+  assert.match(portfolio, /min-h-11 bg-ink-700\/60/);
+  assert.match(portfolio, /md:col-span-2 inline-flex min-h-11 items-center/);
+});
+
 test("journal editor is viewport-bounded and has a labelled close control", () => {
   assert.match(blog, /max-h-\[calc\(100dvh-1rem\)\]/);
   assert.match(blog, /aria-label="Close editor"/);
