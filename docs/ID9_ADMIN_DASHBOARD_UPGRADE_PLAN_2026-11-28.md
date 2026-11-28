@@ -1,0 +1,91 @@
+# ID9_Admin Dashboard — plan d'amélioration et de mise à jour
+
+Date : 28 novembre 2026  
+Branche : `feat/admin-dashboard-reliability-2026-11-28`  
+Base : `a7e6c078a64a4dd577639a1fba9e5eb20b415779`
+
+## Objectif
+
+Transformer l'écran Overview en tableau de bord fiable : indicateurs calculés côté serveur, accès administrateur obligatoire, erreurs visibles, actualisation explicite et provenance des données affichée. Aucun chiffre ne doit être présenté comme une mesure du site public si sa source ne le garantit pas.
+
+## Diagnostic confirmé
+
+- `AdminOverview.jsx` récupérait `/portfolio`, `/blog` et `/contact` en parallèle depuis le navigateur.
+- Le endpoint `/contact` retourne au maximum 500 éléments : les compteurs étaient donc incomplets au-delà de cette limite.
+- `/blog` est une route publique limitée aux articles publiés : aucun compteur de brouillons fiable.
+- `/portfolio` lit les enregistrements MongoDB historiques, alors que le site public privilégie Sanity : ce nombre ne représente pas nécessairement le portfolio publié public.
+- Les erreurs étaient silencieusement ignorées et les zéros initiaux pouvaient être confondus avec des données réellement nulles.
+
+## Plan d'exécution
+
+### Lot 1 — Source de données fiable (implémenté dans cette branche)
+1. Ajouter `GET /api/admin/overview`, protégé par `get_current_admin`.
+2. Calculer les métriques avec `count_documents` côté MongoDB, sans charger des listes limitées.
+3. Retourner les compteurs Portfolio API, articles publiés, brouillons, demandes, demandes non lues et notifications email échouées.
+4. Ajouter un horodatage UTC de génération.
+5. Ne renvoyer aucun document, email, contenu de message, token ou donnée personnelle.
+
+### Lot 2 — Interface Dashboard (implémenté dans cette branche)
+1. Remplacer les trois requêtes navigateur par une seule requête administrative.
+2. Ajouter des états distincts loading, error, retry et loaded.
+3. Ajouter un bouton d'actualisation manuelle.
+4. Présenter six indicateurs navigables.
+5. Afficher l'heure de dernière actualisation.
+6. Expliquer clairement que le compteur Portfolio est celui des enregistrements API MongoDB historiques, et non le nombre de projets publiés dans Sanity.
+7. Ne jamais afficher zéro lorsqu'une requête a échoué.
+
+### Lot 3 — Qualification (à exécuter en CI / Preview)
+1. Tester l'accès anonyme (401) et le rôle non-admin (403).
+2. Tester les comptages exacts, y compris au-delà de la limite historique de 500 demandes.
+3. Tester la séparation articles publiés / brouillons et les échecs email.
+4. Exécuter les tests backend, tests frontend et build de production.
+5. Vérifier le Dashboard avec une session administrateur dans le Preview.
+6. Vérifier les vues mobile, tablette et desktop.
+
+## Contrat API
+
+`GET /api/admin/overview` retourne uniquement des agrégats :
+- `portfolio_api_records`
+- `journal_published`
+- `journal_drafts`
+- `submissions_total`
+- `submissions_unread`
+- `email_notifications_failed`
+- `generated_at`
+
+Toutes les valeurs de compteurs sont des entiers non négatifs. Les compteurs Portfolio décrivent la collection MongoDB historique. Les projets Sanity ne sont pas inclus tant que la source canonique du Portfolio n'a pas été unifiée.
+
+## Critères d'acceptation
+
+- Route protégée par le contrôle administrateur existant.
+- Agrégats calculés en base sans pagination artificielle ni chargement des documents.
+- Pas de données personnelles dans la réponse.
+- L'interface différencie chargement, erreur et données valides.
+- Erreur réseau/API visible avec possibilité de réessayer.
+- Les nombres reflètent les collections complètes.
+- Aucun changement de données, de secrets, d'authentification, de Render, de MongoDB Atlas ou de Sanity.
+- CI verte et recette manuelle Preview avant sortie de Draft ou merge.
+
+## Hors périmètre de ce lot
+
+- CRM/pipeline commercial, notes, assignations et relances.
+- Analytics de trafic GA4 et conversions.
+- Graphiques temporels et comparaisons de périodes.
+- Media Library, Activity Log, Team & Access.
+- Migration Portfolio MongoDB vers Sanity.
+- Déploiement Production et fusion.
+
+## Risques et dépendances
+
+- Le compteur Portfolio ne peut pas être présenté comme le nombre de projets publics tant que MongoDB et Sanity restent deux sources distinctes.
+- Les brouillons sont comptés uniquement lorsque `published: false`; les documents historiques sans ce champ ne sont pas classés automatiquement comme brouillons.
+- La disponibilité de l'endpoint dépend de l'accès backend et de MongoDB. L'interface affiche l'échec plutôt que des zéros de substitution.
+- La qualification finale nécessite une recette authentifiée sur le Preview.
+
+## Statut
+
+- Plan : établi.
+- Lot 1 API : implémenté, tests à exécuter.
+- Lot 2 UI : implémenté, tests/build à exécuter.
+- Lot 3 : en attente de CI et recette Preview.
+- Merge / Production : non autorisés dans ce lot.
