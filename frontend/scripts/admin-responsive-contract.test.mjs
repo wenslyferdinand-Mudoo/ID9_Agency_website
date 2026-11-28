@@ -45,7 +45,7 @@ test("submission actions are outside summary and preserve read/delete controls",
 test("portfolio editor uses viewport-bounded scrolling and 44px touch targets", () => {
   assert.match(portfolio, /max-h-\[calc\(100dvh-1rem\)\]/);
   assert.match(portfolio, /overflow-y-auto overscroll-contain/);
-  assert.match(portfolio, /min-h-11/);
+  assert.match(portfolio, /min-h-11 w-full bg-ink-700\/60/);
 });
 
 test("journal cards retain a fixed readable thumbnail column on narrow screens", () => {
