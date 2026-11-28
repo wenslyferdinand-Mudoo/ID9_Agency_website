@@ -28,9 +28,9 @@ test("overview uses one column below 380px and two columns from 380px", () => {
 });
 
 test("submission disclosure summary contains no nested interactive controls", () => {
-  const summary = contacts.match(/<summary[\\s\\S]*?<\\/summary>/)?.[0];
+  const summary = contacts.match(/<summary[\s\S]*?<\/summary>/)?.[0];
   assert.ok(summary, "summary element must exist");
-  assert.doesNotMatch(summary, /<button|<a\\s/);
+  assert.doesNotMatch(summary, /<button|<a\s/);
   assert.match(contacts, /min-h-11/);
 });
 
@@ -38,23 +38,23 @@ test("submission actions are outside summary and preserve read/delete controls",
   const summaryEnd = contacts.indexOf("</summary>");
   const actions = contacts.indexOf("Submission actions");
   assert.ok(summaryEnd >= 0 && actions > summaryEnd);
-  assert.match(contacts, /markRead\\(c\\.id\\)/);
-  assert.match(contacts, /remove\\(c\\.id\\)/);
+  assert.match(contacts, /markRead\(c\.id\)/);
+  assert.match(contacts, /remove\(c\.id\)/);
 });
 
 test("portfolio editor uses viewport-bounded scrolling and 44px touch targets", () => {
-  assert.match(portfolio, /max-h-\\[calc\\(100dvh-1rem\\)\\]/);
+  assert.match(portfolio, /max-h-\[calc\(100dvh-1rem\)\]/);
   assert.match(portfolio, /overflow-y-auto overscroll-contain/);
   assert.match(portfolio, /min-h-11/);
 });
 
 test("journal cards retain a fixed readable thumbnail column on narrow screens", () => {
-  assert.match(blog, /grid-cols-\\[72px_minmax\\(0,1fr\\)\\]/);
+  assert.match(blog, /grid-cols-\[72px_minmax\(0,1fr\)\]/);
   assert.match(blog, /min-w-0/);
   assert.match(blog, /min-h-11/);
 });
 
 test("journal editor is viewport-bounded and has a labelled close control", () => {
-  assert.match(blog, /max-h-\\[calc\\(100dvh-1rem\\)\\]/);
+  assert.match(blog, /max-h-\[calc\(100dvh-1rem\)\]/);
   assert.match(blog, /aria-label="Close editor"/);
 });
