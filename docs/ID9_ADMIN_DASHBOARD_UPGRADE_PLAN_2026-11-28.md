@@ -145,3 +145,36 @@ Objectif : transformer les demandes existantes du formulaire public en pipeline 
 - Lier projets, contacts et notes à un client sans copier les données personnelles inutilement.
 - Ajouter permissions, rétention et journal d'audit.
 - Ne pas créer ce module avant validation du modèle CRM et de ses tests.
+
+
+## Lot 7 — Client Directory (implémenté, validation en cours)
+Objectif : rendre les opportunités gagnées visibles dans un espace Clients, sans introduire prématurément une nouvelle collection ni dupliquer les données personnelles.
+
+### Périmètre
+- Route protégée `/admin/clients`, intégrée à la navigation et au Dashboard.
+- Réutilisation de `GET /api/contact` et filtrage strict des seuls enregistrements `lead_status = won`.
+- Recherche par nom, email ou service.
+- Indicateurs « Won opportunities » et « Visible results ».
+- Lien vers la soumission d'origine pour consulter le dossier complet.
+- Sélecteur métier isolé et couvert par tests unitaires.
+
+### Limite de domaine explicite
+Ce module est un répertoire provisoire des opportunités gagnées, pas encore un référentiel Client canonique. Il ne crée aucune fiche distincte, ne permet pas de gérer contrats, factures, interlocuteurs, notes, projets ou valeur client. Les anciennes soumissions sans statut CRM ne sont jamais assimilées à des clients.
+
+### Dépendances et risques
+- Le endpoint source ne retourne actuellement que 500 soumissions maximum.
+- Le modèle Client canonique doit définir déduplication, conversion explicite, identifiant stable et règles de rétention avant toute persistance dédiée.
+- La route ne doit pas être considérée comme un système de gestion client complet.
+
+### Validation obligatoire
+- Tests unitaires du filtre : uniquement Won, recherche insensible à la casse et entrée invalide.
+- CI complète et Preview READY sur le SHA exact.
+- Recette authentifiée et responsive sur mobile, tablette et desktop.
+- Aucun merge ni déploiement Production sans approbation.
+
+## Lot 8 — Activity Log (prochaine étape, non implémentée)
+- Définir une taxonomie d'événements et un schéma append-only.
+- Journaliser uniquement les actions administratives métier nécessaires, sans contenu de messages, emails personnels, mots de passe, tokens ni secrets.
+- Assurer la cohérence d'écriture : une action métier ne doit pas être déclarée réussie si son événement d'audit obligatoire n'a pas été persisté.
+- Ajouter endpoint de lecture protégé, pagination serveur et filtres temporels.
+- Prévoir rétention, intégrité, permissions et tests d'échec de persistance avant activation.
