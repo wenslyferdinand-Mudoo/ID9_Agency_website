@@ -9,9 +9,26 @@ function getLoginError(error) {
 
   if (status === 401) return "Email or password is incorrect.";
   if (status === 403) return "This account does not have administrator access.";
+  if (status === 404) return "The authentication endpoint was not found. Contact the site administrator.";
+  if (status === 408) return "The sign-in request timed out. Please try again.";
   if (status === 429) return "Too many login attempts. Please wait before trying again.";
   if (status >= 500) return "The authentication service is temporarily unavailable. Please try again later.";
-  if (status) return formatApiError(detail) || `Sign-in failed (HTTP ${status}).`;
+
+  if (status) {
+    const hasUsefulDetail =
+      (typeof detail === "string" && detail.trim().length > 0) ||
+      (Array.isArray(detail) && detail.length > 0);
+    return hasUsefulDetail
+      ? formatApiError(detail)
+      : `Sign-in failed (HTTP ${status}). Please try again.`;
+  }
+
+  if (error?.message?.includes("Backend URL is not configured")) {
+    return "Authentication is not configured for this deployment. Contact the site administrator.";
+  }
+  if (error?.message?.includes("incomplete sign-in response")) {
+    return "The authentication service returned an incomplete response. Contact the site administrator.";
+  }
   return "Unable to reach the authentication service. Check your connection and try again.";
 }
 
