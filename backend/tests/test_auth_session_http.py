@@ -28,8 +28,10 @@ class FakeCursor:
         self.offset = 0
         self.maximum = None
 
-    def sort(self, key, direction):
-        self.docs.sort(key=lambda item: item.get(key, ""), reverse=direction < 0)
+    def sort(self, specification, direction=None):
+        fields = specification if isinstance(specification, list) else [(specification, direction)]
+        for field, order in reversed(fields):
+            self.docs.sort(key=lambda item: item.get(field) or "", reverse=order < 0)
         return self
 
     def skip(self, offset):
@@ -40,8 +42,8 @@ class FakeCursor:
         self.maximum = maximum
         return self
 
-    async def to_list(self, length):
-        end = self.offset + (self.maximum or length)
+    async def to_list(self, length=None):
+        end = self.offset + (self.maximum if self.maximum is not None else length or len(self.docs))
         return deepcopy(self.docs[self.offset:end])
 
 
@@ -67,7 +69,12 @@ class FakeCollection:
                 return False
         return True
 
-    async def count_documents(self, query):
+    def find(self, query=None, projection=None):
+        query = query or {}
+        return FakeCursor([doc for doc in self.docs if self.matches(doc, query)])
+
+    async def count_documents(self, query=None):
+        query = query or {}
         return sum(1 for doc in self.docs if self.matches(doc, query))
 
     async def find_one(self, query, projection=None):
@@ -532,3 +539,112 @@ def test_crm_repeating_the_current_stage_is_idempotent_and_does_not_duplicate_au
     assert response.status_code == 200
     assert response.json()["unchanged"] is True
     assert database.admin_activity.docs == []
+
+def test_blog_create_defaults_to_draft_and_admin_can_retrieve_it(api):
+    client, database, _ = api
+    assert client.get("/api/admin/blog").status_code == 401
+    access, _ = login(client)
+    payload = {
+        "title": "A new editorial article",
+        "category": "Design",
+        "excerpt": "An editorial excerpt",
+        "content": "An editorial body",
+        "cover_image": "https://example.test/cover.jpg",
+    }
+
+    created = client.post("/api/blog", json=payload, headers=bearer(access))
+    assert created.status_code == 200, created.text
+    assert created.json()["published"] is False
+
+    public_list = client.get("/api/blog")
+    assert public_list.status_code == 200
+    assert public_list.json() == []
+
+    admin_list = client.get("/api/admin/blog", headers=bearer(access))
+    assert admin_list.status_code == 200, admin_list.text
+    body = admin_list.json()
+    assert body["total"] == 1
+    assert body["items"][0]["id"] == created.json()["id"]
+    assert body["items"][0]["published"] is False
+
+
+def test_draft_becomes_public_only_after_explicit_admin_publish(api):
+    client, database, _ = api
+    access, _ = login(client)
+    payload = {
+        "title": "Explicit publication workflow",
+        "category": "News",
+        "excerpt": "Publication test",
+        "content": "Editorial content",
+        "cover_image": "https://example.test/publication.jpg",
+    }
+
+    created = client.post("/api/blog", json=payload, headers=bearer(access))
+    assert created.status_code == 200, created.text
+    article = created.json()
+    assert article["published"] is False
+    assert client.get(f"/api/blog/{article['slug']}").status_code == 404
+
+    published_payload = {**payload, "published": True}
+    published = client.put(
+        f"/api/blog/{article['id']}",
+        json=published_payload,
+        headers=bearer(access),
+    )
+    assert published.status_code == 200, published.text
+    assert published.json()["published"] is True
+
+    public_list = client.get("/api/blog")
+    assert [item["id"] for item in public_list.json()] == [article["id"]]
+    public_detail = client.get(f"/api/blog/{article['slug']}")
+    assert public_detail.status_code == 200
+    assert public_detail.json()["published"] is True
+
+
+def test_admin_blog_listing_enforces_role_and_supports_filters_and_pagination(api):
+    client, database, _ = api
+    access, _ = login(client)
+    database.blog.docs.extend([
+        {"id": "draft-a", "slug": "draft-a", "title": "Draft A", "category": "Design",
+         "excerpt": "Excerpt", "content": "Content", "cover_image": "https://example.test/a.jpg",
+         "author": "ID9", "read_time": "2 min", "published": False, "featured": False,
+         "created_at": "2026-11-28T12:00:00+00:00"},
+        {"id": "published-b", "slug": "published-b", "title": "Published B", "category": "News",
+         "excerpt": "Excerpt", "content": "Content", "cover_image": "https://example.test/b.jpg",
+         "author": "ID9", "read_time": "2 min", "published": True, "featured": False,
+         "created_at": "2026-11-28T11:00:00+00:00"},
+        {"id": "draft-c", "slug": "draft-c", "title": "Draft C", "category": "Design",
+         "excerpt": "Excerpt", "content": "Content", "cover_image": "https://example.test/c.jpg",
+         "author": "ID9", "read_time": "2 min", "published": False, "featured": False,
+         "created_at": "2026-11-28T10:00:00+00:00"},
+    ])
+
+    filtered = client.get(
+        "/api/admin/blog?published=false&category=Design&limit=1&offset=1",
+        headers=bearer(access),
+    )
+    assert filtered.status_code == 200, filtered.text
+    assert filtered.json()["total"] == 2
+    assert len(filtered.json()["items"]) == 1
+    assert filtered.json()["items"][0]["id"] == "draft-c"
+
+    database.users.docs[0]["role"] = "editor"
+    forbidden = client.get("/api/admin/blog", headers=bearer(access))
+    assert forbidden.status_code == 403
+
+
+def test_public_blog_list_never_exposes_drafts(api):
+    client, database, _ = api
+    database.blog.docs.extend([
+        {"id": "draft", "slug": "draft", "title": "Draft", "category": "Design",
+         "excerpt": "Excerpt", "content": "Content", "cover_image": "https://example.test/d.jpg",
+         "author": "ID9", "read_time": "2 min", "published": False, "featured": False,
+         "created_at": "2026-11-28T12:00:00+00:00"},
+        {"id": "published", "slug": "published", "title": "Published", "category": "Design",
+         "excerpt": "Excerpt", "content": "Content", "cover_image": "https://example.test/p.jpg",
+         "author": "ID9", "read_time": "2 min", "published": True, "featured": False,
+         "created_at": "2026-11-28T11:00:00+00:00"},
+    ])
+    response = client.get("/api/blog")
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == ["published"]
