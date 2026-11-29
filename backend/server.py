@@ -12,7 +12,7 @@ import logging
 import hashlib
 from urllib.parse import urlsplit
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
+from typing import List, Optional, Literal
 
 import bcrypt
 import jwt
@@ -217,6 +217,7 @@ class Contact(BaseModel):
     created_at: str
     read: bool = False
     email_status: str = "pending"
+    lead_status: Literal["new", "qualified", "proposal", "won", "lost"] = "new"
 
 
 class PortfolioCreate(BaseModel):
@@ -521,6 +522,22 @@ async def mark_read(contact_id: str, current=Depends(get_current_admin)):
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="Contact not found")
     return {"ok": True}
+
+
+@api_router.patch("/contact/{contact_id}/lead-status")
+async def update_lead_status(
+    contact_id: str,
+    lead_status: Literal["new", "qualified", "proposal", "won", "lost"],
+    current=Depends(get_current_admin),
+):
+    """Update the CRM stage for an existing submission without changing its content."""
+    result = await db.contacts.update_one(
+        {"id": contact_id},
+        {"$set": {"lead_status": lead_status, "lead_status_updated_at": utc_now_iso()}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return {"ok": True, "id": contact_id, "lead_status": lead_status}
 
 
 @api_router.delete("/contact/{contact_id}")
