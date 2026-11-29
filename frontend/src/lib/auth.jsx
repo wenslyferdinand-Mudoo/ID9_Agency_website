@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
-import api, { formatApiError } from "@/lib/api";
+import api, { formatApiError } from "./api";
 
 const AuthCtx = createContext(null);
 
