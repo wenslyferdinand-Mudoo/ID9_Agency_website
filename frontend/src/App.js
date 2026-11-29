@@ -34,6 +34,7 @@ const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview"));
 const AdminPortfolio = lazy(() => import("@/pages/admin/AdminPortfolio"));
 const AdminBlog = lazy(() => import("@/pages/admin/AdminBlog"));
 const AdminContacts = lazy(() => import("@/pages/admin/AdminContacts"));
+const AdminCRM = lazy(() => import("@/pages/admin/AdminCRM"));
 
 function RouteFallback() {
   return (
@@ -85,6 +86,7 @@ function App() {
                       <Route path="portfolio" element={<AdminPortfolio />} />
                       <Route path="blog" element={<AdminBlog />} />
                       <Route path="contacts" element={<AdminContacts />} />
+                      <Route path="crm" element={<AdminCRM />} />
                     </Route>
                     <Route path="*" element={<NotFoundPage />} />
                   </Routes>
