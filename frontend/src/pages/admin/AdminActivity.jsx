@@ -47,9 +47,9 @@ export default function AdminActivity() {
     } finally {
       setLoading(false);
     }
-  }, [offset, action, refreshKey]);
+  }, [offset, action]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, refreshKey]);
 
   const page = Math.floor(offset / PAGE_SIZE) + 1;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
