@@ -86,6 +86,38 @@ describe("AuthProvider session bootstrap", () => {
     expect(container.textContent).toBe("admin@example.com");
   });
 
+  test("transient bootstrap failures preserve the stored access token", async () => {
+    localStorage.setItem("id9_token", "valid-token-during-outage");
+    api.get.mockRejectedValue(new Error("Network Error"));
+
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      );
+    });
+
+    expect(localStorage.getItem("id9_token")).toBe("valid-token-during-outage");
+    expect(container.textContent).toBe("signed-out");
+  });
+
+  test("an explicit unauthorized bootstrap response clears the invalid token", async () => {
+    localStorage.setItem("id9_token", "expired-token");
+    api.get.mockRejectedValue({ response: { status: 401 } });
+
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      );
+    });
+
+    expect(localStorage.getItem("id9_token")).toBeNull();
+    expect(container.textContent).toBe("signed-out");
+  });
+
   test("login reports actionable authentication errors instead of a generic message", async () => {
     api.get.mockResolvedValue({ data: null });
     api.post.mockRejectedValue({ response: { status: 401, data: { detail: "Invalid credentials" } } });
