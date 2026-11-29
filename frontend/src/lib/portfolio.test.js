@@ -112,6 +112,9 @@ describe("portfolio cover image sizing", () => {
 
     expect(project.cover_image).toBe("https://cdn.example/image-1600");
     expect(project.cover_thumbnail).toBe("https://cdn.example/image-960");
+    expect(project.cover_thumbnail_srcset).toBe(
+      "https://cdn.example/image-480 480w, https://cdn.example/image-720 720w, https://cdn.example/image-960 960w"
+    );
   });
 });
  
