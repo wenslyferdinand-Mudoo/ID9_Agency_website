@@ -106,4 +106,52 @@ describe("AuthProvider session bootstrap", () => {
     expect(result).toEqual({ ok: false, error: "Email or password is incorrect." });
     expect(localStorage.getItem("id9_token")).toBeNull();
   });
+
+  test("login never falls back to the generic message for an HTTP error without detail", async () => {
+    api.get.mockResolvedValue({ data: null });
+    api.post.mockRejectedValue({ response: { status: 400, data: {} } });
+
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      );
+    });
+
+    let result;
+    await act(async () => {
+      result = await exposedLogin("admin@example.com", "test-password");
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Sign-in failed (HTTP 400). Please try again.",
+    });
+  });
+
+  test("login identifies a missing deployment API configuration", async () => {
+    api.get.mockResolvedValue({ data: null });
+    api.post.mockRejectedValue(new Error(
+      "Backend URL is not configured. Set REACT_APP_API_URL or REACT_APP_BACKEND_URL."
+    ));
+
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      );
+    });
+
+    let result;
+    await act(async () => {
+      result = await exposedLogin("admin@example.com", "test-password");
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Authentication is not configured for this deployment. Contact the site administrator.",
+    });
+  });
 });
