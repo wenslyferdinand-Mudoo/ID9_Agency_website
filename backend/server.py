@@ -563,7 +563,7 @@ async def mark_read(contact_id: str, current=Depends(get_current_admin)):
     except HTTPException as audit_error:
         rollback = await db.contacts.update_one(
             {"id": contact_id, "read": True, "read_updated_at": changed_at},
-            {"$set": {"read": False}},
+            {"$set": {"read": False}, "$unset": {"read_updated_at": ""}},
         )
         if rollback.matched_count:
             raise HTTPException(
@@ -612,7 +612,7 @@ async def update_lead_status(
     except HTTPException as audit_error:
         rollback = await db.contacts.update_one(
             {"id": contact_id, "lead_status": lead_status, "lead_status_updated_at": changed_at},
-            {"$set": {"lead_status": previous_status}},
+            {"$set": {"lead_status": previous_status}, "$unset": {"lead_status_updated_at": ""}},
         )
         if rollback.matched_count:
             raise HTTPException(
