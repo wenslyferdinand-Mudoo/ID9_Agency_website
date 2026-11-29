@@ -13,7 +13,7 @@ jest.mock("./founder-projects", () => ({
   MUDOO_PORTFOLIO_MEDIA: { cover: "", gallery: [] },
 }));
 
-import { normalizePortfolio } from "./portfolio";
+import { normalizePortfolio, getPortfolioCardImageLoading } from "./portfolio";
 
 const sourceDocument = {
   _id: "portfolio.cdmg",
@@ -112,5 +112,29 @@ describe("portfolio cover image sizing", () => {
 
     expect(project.cover_image).toBe("https://cdn.example/image-1600");
     expect(project.cover_thumbnail).toBe("https://cdn.example/image-960");
+  });
+});
+ 
+describe("portfolio card image loading priority", () => {
+  it("prioritizes only the first visible card and eagerly loads the second", () => {
+    expect(getPortfolioCardImageLoading(0)).toEqual({
+      loading: "eager",
+      fetchPriority: "high",
+    });
+    expect(getPortfolioCardImageLoading(1)).toEqual({
+      loading: "eager",
+      fetchPriority: "auto",
+    });
+  });
+
+  it("lazy-loads cards after the initial viewport and invalid indexes", () => {
+    expect(getPortfolioCardImageLoading(2)).toEqual({
+      loading: "lazy",
+      fetchPriority: "auto",
+    });
+    expect(getPortfolioCardImageLoading(-1)).toEqual({
+      loading: "lazy",
+      fetchPriority: "auto",
+    });
   });
 });
