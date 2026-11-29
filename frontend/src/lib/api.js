@@ -7,7 +7,7 @@ const BACKEND_URL = configuredBackendUrl.trim().replace(/\/+$/, "").replace(/\/a
 export const API_BASE = BACKEND_URL
   ? BACKEND_URL.endsWith("/api")
     ? BACKEND_URL
-    : `${BACKEND_URL}/api`
+    : BACKEND_URL + "/api"
   : null;
 
 const api = axios.create({ baseURL: API_BASE, withCredentials: true });
@@ -22,15 +22,18 @@ api.interceptors.request.use((config) => {
   }
 
   const token = localStorage.getItem("id9_token");
+  // Bind the request to the credential actually used, preventing a late 401
+  // from invalidating a newer login/session.
+  config._id9TokenAtRequest = token;
   if (token) {
     config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${token}`;
+    config.headers.Authorization = "Bearer " + token;
   }
   return config;
 });
 
-// One refresh request is shared by concurrent API failures in this browser tab.
-// The refresh credential itself is an HttpOnly cookie and is never read by JS.
+// Share refresh work within this browser tab. The refresh credential is an
+// HttpOnly cookie and is never read by JavaScript.
 let refreshPromise = null;
 api.interceptors.response.use(
   (response) => response,
@@ -50,22 +53,32 @@ api.interceptors.response.use(
     }
 
     original._retry = true;
+    const requestToken =
+      original._id9TokenAtRequest ||
+      original.headers?.Authorization?.replace(/^Bearer\s+/i, "") ||
+      null;
+
     try {
       const performRefresh = async () => {
         const currentToken = localStorage.getItem("id9_token");
-        // Another tab may already have rotated the shared session cookie.
-        if (currentToken && currentToken !== original.headers?.Authorization?.replace(/^Bearer\s+/i, "")) {
-          return currentToken;
+        // A newer login or another tab already rotated the access token.
+        if (currentToken && currentToken !== requestToken) return currentToken;
+
+        const response = await api.post("/auth/refresh", {}, { skipAuthRefresh: true });
+        // Do not overwrite a token installed by a login while refresh was pending.
+        const tokenAfterRefresh = localStorage.getItem("id9_token");
+        if (tokenAfterRefresh !== requestToken) return tokenAfterRefresh;
+        const nextAccessToken = response.data?.access_token;
+        if (!nextAccessToken) {
+          throw new Error("Refresh response did not include an access token.");
         }
-        const { data } = await api.post("/auth/refresh", {}, { skipAuthRefresh: true });
-        if (!data?.access_token) throw new Error("Refresh response did not include an access token.");
-        localStorage.setItem("id9_token", data.access_token);
-        return data.access_token;
+
+        localStorage.setItem("id9_token", nextAccessToken);
+        return nextAccessToken;
       };
 
       let nextToken;
       if (navigator.locks?.request) {
-        // Coordinate refresh rotation across tabs to avoid false reuse detection.
         nextToken = await navigator.locks.request("id9-auth-refresh", performRefresh);
       } else {
         if (!refreshPromise) {
@@ -75,12 +88,23 @@ api.interceptors.response.use(
         }
         nextToken = await refreshPromise;
       }
+
+      if (!nextToken) throw new Error("No active authentication token remains.");
       original.headers = original.headers || {};
-      original.headers.Authorization = `Bearer ${nextToken}`;
+      original.headers.Authorization = "Bearer " + nextToken;
+      original._id9TokenAtRequest = nextToken;
       return api(original);
     } catch (refreshError) {
-      localStorage.removeItem("id9_token");
-      window.dispatchEvent(new Event("id9:auth-expired"));
+      // Only an explicit authorization rejection proves the refresh session is invalid.
+      // A network/CORS/5xx failure is transient; preserve the credential for retry.
+      const refreshStatus = refreshError?.response?.status;
+      if (
+        (refreshStatus === 401 || refreshStatus === 403) &&
+        localStorage.getItem("id9_token") === requestToken
+      ) {
+        localStorage.removeItem("id9_token");
+        window.dispatchEvent(new Event("id9:auth-expired"));
+      }
       return Promise.reject(refreshError);
     }
   }
