@@ -178,3 +178,39 @@ Ce module est un répertoire provisoire des opportunités gagnées, pas encore u
 - Assurer la cohérence d'écriture : une action métier ne doit pas être déclarée réussie si son événement d'audit obligatoire n'a pas été persisté.
 - Ajouter endpoint de lecture protégé, pagination serveur et filtres temporels.
 - Prévoir rétention, intégrité, permissions et tests d'échec de persistance avant activation.
+
+
+## Lot 8 — Activity Log (implémentation initiale, validation en cours)
+
+### Backend
+- Collection dédiée `admin_activity`, créée à l'écriture par MongoDB si absente.
+- Événements minimisés : identifiant admin, action, type/ID de l'entité, métadonnées de transition et horodatage.
+- Aucune adresse email, aucun message de prospect, aucun token ou secret n'est copié dans les événements.
+- Journalisation des transitions CRM et des soumissions marquées comme lues.
+- Endpoint `GET /api/admin/activity` protégé, filtrable par action et paginé.
+- Taille de page bornée à 100 événements.
+- Échec de persistance de l'événement : l'API ne confirme pas le succès métier et renvoie 503.
+
+### Frontend
+- Route protégée `/admin/activity`.
+- Navigation et raccourci Dashboard.
+- Filtres par type d'action, pagination, états loading/error/empty et actualisation.
+- Affichage des transitions de statut, identifiants d'entité et horodatage.
+
+### Limites et risques non masqués
+- Couverture partielle : les transitions CRM et le marquage lu sont enregistrés; les autres actions administratives ne le sont pas encore.
+- L'écriture métier et l'écriture d'audit ne sont pas dans une transaction MongoDB commune. Si l'audit échoue après une mutation métier, l'état métier peut déjà avoir changé alors que l'API renvoie 503. La réponse demande de vérifier l'historique avant toute répétition. Une transaction/outbox durable est à concevoir avant de revendiquer une atomicité complète.
+- Append-only au niveau applicatif uniquement : aucune politique MongoDB de refus d'update/delete, rétention ou preuve cryptographique d'intégrité n'est encore configurée.
+- Aucun historique d'authentification ni de suppression de données n'est inclus dans ce lot.
+
+### Validation requise
+- Tests HTTP : anonymes 401, pagination et filtres, transition CRM auditée, absence de PII, erreur d'écriture audit.
+- Tests frontend/build, Preview READY sur SHA exact et recette manuelle mobile/tablette/desktop.
+- Aucune donnée existante n'est migrée ou supprimée.
+
+## Lot 9 — Notifications Center (prochaine séquence, non implémentée)
+- Construire un centre d'alertes à partir des sources déjà fiables : soumissions non lues, brouillons Journal, échecs de notification email et événements CRM récents.
+- Distinguer alertes calculées à la volée des notifications persistées; ne pas inventer de statut lu/archivé pour une alerte sans modèle dédié.
+- Liens profonds vers les pages administratives existantes.
+- Aucun envoi de notification externe, aucune relance email automatique et aucune modification de configuration Resend dans cette phase.
+- Définir pagination, priorité, déduplication, rétention et permissions avant toute persistance.
