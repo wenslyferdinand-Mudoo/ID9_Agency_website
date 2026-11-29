@@ -264,6 +264,8 @@ function PortfolioCover({ project, lang, index = -1 }) {
       {imageUrl && !imageFailed ? (
         <img
           src={imageUrl}
+          srcSet={project.cover_thumbnail_srcset || undefined}
+          sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
           alt={title}
           loading={imageLoading.loading}
           fetchPriority={imageLoading.fetchPriority}
