@@ -539,10 +539,41 @@ async def record_admin_activity(actor: dict, action: str, entity_type: str, enti
 
 @api_router.patch("/contact/{contact_id}/read")
 async def mark_read(contact_id: str, current=Depends(get_current_admin)):
-    res = await db.contacts.update_one({"id": contact_id}, {"$set": {"read": True}})
-    if res.matched_count == 0:
+    existing = await db.contacts.find_one({"id": contact_id}, {"_id": 0, "read": 1})
+    if not existing:
         raise HTTPException(status_code=404, detail="Contact not found")
-    await record_admin_activity(current, "contact.mark_read", "submission", contact_id)
+    if existing.get("read") is True:
+        return {"ok": True, "already_read": True}
+
+    changed_at = utc_now_iso()
+    result = await db.contacts.update_one(
+        {"id": contact_id, "$or": [{"read": False}, {"read": {"$exists": False}}]},
+        {"$set": {"read": True, "read_updated_at": changed_at}},
+    )
+    if result.matched_count == 0:
+        latest = await db.contacts.find_one({"id": contact_id}, {"_id": 0, "read": 1})
+        if not latest:
+            raise HTTPException(status_code=404, detail="Contact not found")
+        if latest.get("read") is True:
+            return {"ok": True, "already_read": True}
+        raise HTTPException(status_code=409, detail="Submission state changed. Refresh and retry.")
+
+    try:
+        await record_admin_activity(current, "contact.mark_read", "submission", contact_id)
+    except HTTPException as audit_error:
+        rollback = await db.contacts.update_one(
+            {"id": contact_id, "read": True, "read_updated_at": changed_at},
+            {"$set": {"read": False}},
+        )
+        if rollback.matched_count:
+            raise HTTPException(
+                status_code=503,
+                detail="The read-state change was rolled back because its audit event could not be recorded. Refresh before retrying.",
+            ) from audit_error
+        raise HTTPException(
+            status_code=503,
+            detail="The audit event could not be recorded and a concurrent update prevented automatic rollback. Refresh the submission before taking further action.",
+        ) from audit_error
     return {"ok": True}
 
 
@@ -552,21 +583,46 @@ async def update_lead_status(
     lead_status: Literal["new", "qualified", "proposal", "won", "lost"],
     current=Depends(get_current_admin),
 ):
-    """Update the CRM stage for an existing submission without changing its content."""
+    """Update the CRM stage with optimistic concurrency and audit-failure rollback."""
     existing = await db.contacts.find_one({"id": contact_id}, {"_id": 0, "lead_status": 1})
     if not existing:
         raise HTTPException(status_code=404, detail="Lead not found")
     previous_status = existing.get("lead_status", "new")
+    if previous_status == lead_status:
+        return {"ok": True, "id": contact_id, "lead_status": lead_status, "unchanged": True}
+
+    changed_at = utc_now_iso()
+    stage_filter = (
+        {"id": contact_id, "lead_status": previous_status}
+        if "lead_status" in existing
+        else {"id": contact_id, "$or": [{"lead_status": "new"}, {"lead_status": {"$exists": False}}]}
+    )
     result = await db.contacts.update_one(
-        {"id": contact_id},
-        {"$set": {"lead_status": lead_status, "lead_status_updated_at": utc_now_iso()}},
+        stage_filter,
+        {"$set": {"lead_status": lead_status, "lead_status_updated_at": changed_at}},
     )
     if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Lead not found")
-    await record_admin_activity(
-        current, "crm.stage_changed", "lead", contact_id,
-        {"from": previous_status, "to": lead_status},
-    )
+        raise HTTPException(status_code=409, detail="Lead stage changed concurrently. Refresh and retry.")
+
+    try:
+        await record_admin_activity(
+            current, "crm.stage_changed", "lead", contact_id,
+            {"from": previous_status, "to": lead_status},
+        )
+    except HTTPException as audit_error:
+        rollback = await db.contacts.update_one(
+            {"id": contact_id, "lead_status": lead_status, "lead_status_updated_at": changed_at},
+            {"$set": {"lead_status": previous_status}},
+        )
+        if rollback.matched_count:
+            raise HTTPException(
+                status_code=503,
+                detail="The stage change was rolled back because its audit event could not be recorded. Refresh before retrying.",
+            ) from audit_error
+        raise HTTPException(
+            status_code=503,
+            detail="The audit event could not be recorded and a concurrent update prevented automatic rollback. Refresh the lead before taking further action.",
+        ) from audit_error
     return {"ok": True, "id": contact_id, "lead_status": lead_status}
 
 
