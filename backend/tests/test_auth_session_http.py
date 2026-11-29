@@ -88,6 +88,8 @@ class FakeCollection:
         for doc in self.docs:
             if self.matches(doc, query):
                 doc.update(deepcopy(update.get("$set", {})))
+                for key in update.get("$unset", {}):
+                    doc.pop(key, None)
                 return SimpleNamespace(matched_count=1, modified_count=1)
         return SimpleNamespace(matched_count=0, modified_count=0)
 
@@ -497,6 +499,7 @@ def test_crm_stage_change_returns_service_unavailable_and_rolls_back_if_audit_wr
     assert response.status_code == 503
     assert "rolled back" in response.json()["detail"]
     assert database.contacts.docs[0]["lead_status"] == "new"
+    assert "lead_status_updated_at" not in database.contacts.docs[0]
 
 def test_mark_read_rolls_back_when_audit_write_fails(api, monkeypatch):
     client, database, _ = api
@@ -514,6 +517,7 @@ def test_mark_read_rolls_back_when_audit_write_fails(api, monkeypatch):
     assert response.status_code == 503
     assert "rolled back" in response.json()["detail"]
     assert database.contacts.docs[0]["read"] is False
+    assert "read_updated_at" not in database.contacts.docs[0]
 
 
 def test_crm_repeating_the_current_stage_is_idempotent_and_does_not_duplicate_audit(api):
