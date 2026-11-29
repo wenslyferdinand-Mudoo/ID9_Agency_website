@@ -1,13 +1,14 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import Logo from "@/components/site/Logo";
-import { LayoutGrid, Briefcase, FileText, Mail, LogOut, ExternalLink } from "lucide-react";
+import { LayoutGrid, Briefcase, FileText, Mail, LogOut, ExternalLink, Users } from "lucide-react";
 
 const NAV = [
   { to: "/admin", end: true, label: "Overview", icon: LayoutGrid },
   { to: "/admin/portfolio", label: "Portfolio", icon: Briefcase },
   { to: "/admin/blog", label: "Journal", icon: FileText },
   { to: "/admin/contacts", label: "Submissions", icon: Mail },
+  { to: "/admin/crm", label: "CRM & Leads", icon: Users },
 ];
 
 function NavigationLinks({ mobile = false }) {
