@@ -95,8 +95,13 @@ api.interceptors.response.use(
       original._id9TokenAtRequest = nextToken;
       return api(original);
     } catch (refreshError) {
-      // A failed refresh for an old request must never sign out a newer session.
-      if (localStorage.getItem("id9_token") === requestToken) {
+      // Only an explicit authorization rejection proves the refresh session is invalid.
+      // A network/CORS/5xx failure is transient; preserve the credential for retry.
+      const refreshStatus = refreshError?.response?.status;
+      if (
+        (refreshStatus === 401 || refreshStatus === 403) &&
+        localStorage.getItem("id9_token") === requestToken
+      ) {
         localStorage.removeItem("id9_token");
         window.dispatchEvent(new Event("id9:auth-expired"));
       }
