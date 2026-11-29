@@ -216,6 +216,10 @@ export function normalizePortfolio(doc, lang = 'en') {
     cover_image: isMudoo ? MUDOO_PORTFOLIO_MEDIA.cover : (doc.coverImage ? imageUrl(doc.coverImage, 1600) : ''),
     // Smaller uncropped derivative for portfolio cards; retain full cover for case-study heroes.
     cover_thumbnail: isMudoo ? MUDOO_PORTFOLIO_MEDIA.cover : (doc.coverImage ? imageUrl(doc.coverImage, 960) : ''),
+    // Let the browser select the smallest suitable Sanity derivative per viewport/DPR.
+    cover_thumbnail_srcset: !isMudoo && doc.coverImage
+      ? [480, 720, 960].map((width) => `${imageUrl(doc.coverImage, width)} ${width}w`).join(', ')
+      : '',
     gallery: gallery.length > 0
       ? gallery.map((g) => ({
           _key: g?._key,
