@@ -52,9 +52,16 @@ class FakeCollection:
     @staticmethod
     def matches(doc, query):
         for key, expected in query.items():
+            if key == "$or":
+                if not any(FakeCollection.matches(doc, clause) for clause in expected):
+                    return False
+                continue
             actual = doc.get(key)
             if isinstance(expected, dict) and "$gt" in expected:
                 if actual is None or not actual > expected["$gt"]:
+                    return False
+            elif isinstance(expected, dict) and "$exists" in expected:
+                if (key in doc) != expected["$exists"]:
                     return False
             elif actual != expected:
                 return False
@@ -474,7 +481,7 @@ def test_admin_activity_filter_and_limit_are_bounded(api):
     assert all(item["action"] == "crm.stage_changed" for item in response.json()["items"])
 
 
-def test_crm_stage_change_returns_service_unavailable_if_audit_write_fails(api, monkeypatch):
+def test_crm_stage_change_returns_service_unavailable_and_rolls_back_if_audit_write_fails(api, monkeypatch):
     client, database, _ = api
     database.contacts.docs.append({"id": "lead-audit-fail", "lead_status": "new"})
     access, _ = login(client)
@@ -488,4 +495,36 @@ def test_crm_stage_change_returns_service_unavailable_if_audit_write_fails(api, 
         headers=bearer(access),
     )
     assert response.status_code == 503
-    assert database.contacts.docs[0]["lead_status"] == "won"
+    assert "rolled back" in response.json()["detail"]
+    assert database.contacts.docs[0]["lead_status"] == "new"
+
+def test_mark_read_rolls_back_when_audit_write_fails(api, monkeypatch):
+    client, database, _ = api
+    database.contacts.docs.append({"id": "submission-audit-fail", "read": False})
+    access, _ = login(client)
+
+    async def fail_insert(event):
+        raise RuntimeError("simulated audit storage outage")
+
+    monkeypatch.setattr(database.admin_activity, "insert_one", fail_insert)
+    response = client.patch(
+        "/api/contact/submission-audit-fail/read",
+        headers=bearer(access),
+    )
+    assert response.status_code == 503
+    assert "rolled back" in response.json()["detail"]
+    assert database.contacts.docs[0]["read"] is False
+
+
+def test_crm_repeating_the_current_stage_is_idempotent_and_does_not_duplicate_audit(api):
+    client, database, _ = api
+    database.contacts.docs.append({"id": "lead-idempotent", "lead_status": "qualified"})
+    access, _ = login(client)
+
+    response = client.patch(
+        "/api/contact/lead-idempotent/lead-status?lead_status=qualified",
+        headers=bearer(access),
+    )
+    assert response.status_code == 200
+    assert response.json()["unchanged"] is True
+    assert database.admin_activity.docs == []
