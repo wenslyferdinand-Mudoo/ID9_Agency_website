@@ -60,8 +60,13 @@ export default function AdminCRM() {
       await api.patch(`/contact/${encodeURIComponent(lead.id)}/lead-status?lead_status=${encodeURIComponent(nextStage)}`);
       setLeads((current) => current.map((item) => item.id === lead.id ? { ...item, lead_status: nextStage } : item));
       toast.success(`Lead moved to ${stageLabel(nextStage)}`);
-    } catch {
-      toast.error("Lead stage could not be updated. Your changes were not applied.");
+    } catch (error) {
+      const detail = error?.response?.data?.detail;
+      toast.error(
+        detail || "The stage change could not be confirmed. Refresh the lead before retrying."
+      );
+      // Reconcile the UI with persisted state after any ambiguous server response.
+      await load();
     } finally {
       setUpdating("");
     }
