@@ -6,7 +6,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Briefcase,
-  FilePlus2,
   FileText,
   Inbox,
   Layers,
