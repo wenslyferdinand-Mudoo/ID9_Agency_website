@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "@/lib/api";
+import { selectWonClients } from "@/lib/client-directory";
 import { BriefcaseBusiness, Loader2, RefreshCw, Search, Users } from "lucide-react";
 
 export default function AdminClients() {
@@ -24,16 +25,8 @@ export default function AdminClients() {
 
   useEffect(() => { load(); }, [load]);
 
-  const clients = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return records.filter((record) => {
-      if (record.lead_status !== "won") return false;
-      return !needle || [record.name, record.email, record.service]
-        .some((value) => String(value || "").toLowerCase().includes(needle));
-    });
-  }, [records, query]);
-
-  const totalWon = records.filter((record) => record.lead_status === "won").length;
+  const clients = useMemo(() => selectWonClients(records, query), [records, query]);
+  const totalWon = useMemo(() => selectWonClients(records).length, [records]);
 
   return (
     <section className="min-w-0" data-testid="admin-clients">
