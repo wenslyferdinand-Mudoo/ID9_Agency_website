@@ -109,3 +109,39 @@ Objectif : rendre les fonctions déjà présentes immédiatement visibles sans i
 
 ### Hors périmètre explicite
 CRM/pipeline commercial, gestion d'équipe et rôles, paramètres du compte, audit log, centre de notifications, analytics GA4, automatisation email et bibliothèque média. Ces modules nécessitent un lot de conception et des contrats backend dédiés avant toute implémentation.
+
+
+## Lot 5 — CRM & Leads : premier module commercial (en cours)
+Objectif : transformer les demandes existantes du formulaire public en pipeline commercial simple, sans créer une seconde base de contacts.
+
+### Périmètre livré dans la branche
+- Route admin protégée `/admin/crm`.
+- Réutilisation des soumissions existantes comme enregistrements Lead.
+- Cinq étapes explicites : New, Qualified, Proposal, Won, Lost.
+- Recherche locale par nom, email, service et budget.
+- Filtres par étape et compteurs par étape.
+- Mise à jour de l'étape via endpoint protégé; seules les métadonnées de pipeline sont modifiées.
+- Les enregistrements historiques sans `lead_status` sont présentés comme `new` par défaut.
+- La navigation mobile conserve une grille responsive; le nouvel item s'ajoute sans imposer une barre horizontale.
+- Aucun endpoint public, aucune donnée existante supprimée, aucune modification des messages ou coordonnées des prospects.
+
+### Sécurité et limites
+- L'endpoint refuse les utilisateurs anonymes/non-admin via `get_current_admin`.
+- Les valeurs de statut sont strictement limitées à `new | qualified | proposal | won | lost`.
+- Les réponses de mutation ne renvoient pas le message ou les coordonnées du prospect.
+- Pas encore de notes, propriétaire, historique d'interactions, fiches client distinctes, tâches, devis, factures ou prévisions de revenus.
+- La page CRM lit la liste existante `GET /api/contact`; le volume actuel est borné par l'endpoint historique à 500 enregistrements. Pagination serveur à concevoir avant croissance.
+
+### Validation obligatoire
+- Tests HTTP : accès admin, transition valide, statut invalide, lead inexistant.
+- Tests frontend/build.
+- Vérification responsive sur Preview READY, incluant capture mobile.
+- Vérifier la compatibilité des anciens documents MongoDB sans champ `lead_status`.
+- Ne pas fusionner ni déployer sans approbation explicite.
+
+## Lot 6 — Client Management (prochaine étape, non implémentée)
+- Définir la conversion explicite d'un lead gagné en client.
+- Définir identité client et déduplication avant toute création.
+- Lier projets, contacts et notes à un client sans copier les données personnelles inutilement.
+- Ajouter permissions, rétention et journal d'audit.
+- Ne pas créer ce module avant validation du modèle CRM et de ses tests.
