@@ -261,6 +261,19 @@ export function normalizePortfolio(doc, lang = 'en') {
   }
 }
 
+/**
+ * Keep the first card image discoverable as the likely LCP candidate, eagerly
+ * fetch the second visible card without competing for high priority, and defer
+ * all remaining card images until they approach the viewport.
+ */
+export function getPortfolioCardImageLoading(index) {
+  const validIndex = Number.isInteger(index) && index >= 0;
+  return {
+    loading: validIndex && index < 2 ? "eager" : "lazy",
+    fetchPriority: index === 0 ? "high" : "auto",
+  };
+}
+
 export async function fetchPortfolioList(lang = 'en') {
   try {
     const data = await sanityClient.fetch(LIST_QUERY)
