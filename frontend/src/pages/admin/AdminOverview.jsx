@@ -132,6 +132,13 @@ export default function AdminOverview() {
       action: "Open lead pipeline",
       icon: Users,
     },
+    {
+      title: "Clients",
+      description: "Review opportunities marked as won in the CRM pipeline.",
+      to: "/admin/clients",
+      action: "Open client directory",
+      icon: Users,
+    },
   ];
 
   const tiles = [
