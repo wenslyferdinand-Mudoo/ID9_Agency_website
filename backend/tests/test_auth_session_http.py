@@ -302,6 +302,49 @@ def test_cors_preflight_rejects_untrusted_frontend_origin(api):
 
 
 
+
+def test_crm_lead_status_is_admin_only_and_updates_existing_submission(api):
+    client, database, _ = api
+    database.contacts.docs.append({
+        "id": "lead-1", "name": "Prospect", "email": "prospect@example.test",
+        "message": "A sufficiently detailed project request.",
+        "created_at": "2026-11-28T12:00:00+00:00", "read": False,
+    })
+
+    assert client.patch(
+        "/api/contact/lead-1/lead-status?lead_status=qualified"
+    ).status_code == 401
+
+    access, _ = login(client)
+    updated = client.patch(
+        "/api/contact/lead-1/lead-status?lead_status=qualified",
+        headers=bearer(access),
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["lead_status"] == "qualified"
+    assert database.contacts.docs[0]["lead_status"] == "qualified"
+    assert "message" not in updated.text
+    assert "email" not in updated.text
+
+
+def test_crm_lead_status_rejects_unknown_lead_and_invalid_stage(api):
+    client, _, _ = api
+    access, _ = login(client)
+    headers = bearer(access)
+
+    missing = client.patch(
+        "/api/contact/missing/lead-status?lead_status=qualified",
+        headers=headers,
+    )
+    assert missing.status_code == 404
+
+    invalid = client.patch(
+        "/api/contact/missing/lead-status?lead_status=archived",
+        headers=headers,
+    )
+    assert invalid.status_code == 422
+
+
 def test_admin_overview_returns_exact_aggregate_counts_without_exposing_records(api):
     client, database, _ = api
     assert client.get("/api/admin/overview").status_code == 401
