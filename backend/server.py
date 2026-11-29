@@ -516,11 +516,33 @@ async def list_contacts(current=Depends(get_current_admin)):
     return items
 
 
+async def record_admin_activity(actor: dict, action: str, entity_type: str, entity_id: str, details: Optional[dict] = None) -> None:
+    """Persist a privacy-minimised administrative audit event."""
+    event = {
+        "id": str(uuid.uuid4()),
+        "actor_id": str(actor.get("id", "unknown")),
+        "action": action,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "details": details or {},
+        "occurred_at": utc_now_iso(),
+    }
+    try:
+        await db.admin_activity.insert_one(event)
+    except Exception as exc:
+        logging.exception("[admin-activity] Audit event persistence failed; action=%s entity=%s", action, entity_type)
+        raise HTTPException(
+            status_code=503,
+            detail="The action could not be confirmed because its audit event was not persisted. Contact support before retrying.",
+        ) from exc
+
+
 @api_router.patch("/contact/{contact_id}/read")
 async def mark_read(contact_id: str, current=Depends(get_current_admin)):
     res = await db.contacts.update_one({"id": contact_id}, {"$set": {"read": True}})
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="Contact not found")
+    await record_admin_activity(current, "contact.mark_read", "submission", contact_id)
     return {"ok": True}
 
 
@@ -531,12 +553,20 @@ async def update_lead_status(
     current=Depends(get_current_admin),
 ):
     """Update the CRM stage for an existing submission without changing its content."""
+    existing = await db.contacts.find_one({"id": contact_id}, {"_id": 0, "lead_status": 1})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    previous_status = existing.get("lead_status", "new")
     result = await db.contacts.update_one(
         {"id": contact_id},
         {"$set": {"lead_status": lead_status, "lead_status_updated_at": utc_now_iso()}},
     )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Lead not found")
+    await record_admin_activity(
+        current, "crm.stage_changed", "lead", contact_id,
+        {"from": previous_status, "to": lead_status},
+    )
     return {"ok": True, "id": contact_id, "lead_status": lead_status}
 
 
@@ -546,6 +576,30 @@ async def delete_contact(contact_id: str, current=Depends(get_current_admin)):
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Contact not found")
     return {"ok": True}
+
+
+# ---------- Admin activity log ----------
+@api_router.get("/admin/activity")
+async def list_admin_activity(
+    limit: int = 50,
+    offset: int = 0,
+    action: Optional[str] = None,
+    current=Depends(get_current_admin),
+):
+    """Return a bounded, privacy-minimised page of administrative audit events."""
+    safe_limit = min(max(limit, 1), 100)
+    safe_offset = max(offset, 0)
+    query = {"action": action} if action else {}
+    cursor = db.admin_activity.find(query, {"_id": 0}).sort("occurred_at", -1).skip(safe_offset).limit(safe_limit)
+    items = await cursor.to_list(safe_limit)
+    total = await db.admin_activity.count_documents(query)
+    return {
+        "items": items,
+        "total": total,
+        "limit": safe_limit,
+        "offset": safe_offset,
+        "generated_at": utc_now_iso(),
+    }
 
 
 # ---------- Admin dashboard ----------
