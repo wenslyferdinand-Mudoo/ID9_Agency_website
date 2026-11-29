@@ -89,3 +89,23 @@ Toutes les valeurs de compteurs sont des entiers non négatifs. Les compteurs Po
 - Lot 2 UI : implémenté, tests/build à exécuter.
 - Lot 3 : en attente de CI et recette Preview.
 - Merge / Production : non autorisés dans ce lot.
+
+
+## Lot 4 — Dashboard discoverability and operational focus (en cours)
+Objectif : rendre les fonctions déjà présentes immédiatement visibles sans inventer de capacités backend.
+
+1. Ajouter une zone « Needs your attention » alimentée exclusivement par les agrégats existants : demandes non lues, brouillons Journal et notifications email en échec.
+2. Ajouter une zone « Manage your studio » avec des raccourcis descriptifs vers les trois modules actuellement présents : Portfolio, Journal et Submissions.
+3. Afficher explicitement les limites : aucune action de relance automatique email, aucun journal de livraison ni analytics de trafic dans cette version.
+4. Conserver la hiérarchie visuelle sombre, l'accent orange, les cartes arrondies et la navigation mobile à quatre entrées observés dans la capture de référence mobile fournie le 28 novembre 2026.
+5. Vérifier l'accessibilité clavier, les états loading/error et la mise en page mobile/tablette/desktop.
+
+### Critères de validation du Lot 4
+- Les raccourcis ne pointent que vers des routes existantes.
+- Aucun nouveau endpoint ni accès aux données personnelles n'est ajouté.
+- Les indicateurs de suivi ne prétendent pas offrir des actions inexistantes.
+- Les sections restent lisibles à 360 px de largeur et au-delà.
+- Tests frontend, build, Preview READY et recette UI restent obligatoires.
+
+### Hors périmètre explicite
+CRM/pipeline commercial, gestion d'équipe et rôles, paramètres du compte, audit log, centre de notifications, analytics GA4, automatisation email et bibliothèque média. Ces modules nécessitent un lot de conception et des contrats backend dédiés avant toute implémentation.
