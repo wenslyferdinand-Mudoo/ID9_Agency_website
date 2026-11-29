@@ -139,6 +139,13 @@ export default function AdminOverview() {
       action: "Open client directory",
       icon: Users,
     },
+    {
+      title: "Activity Log",
+      description: "Review the administrative actions currently recorded by ID9_Admin.",
+      to: "/admin/activity",
+      action: "View activity",
+      icon: Layers,
+    },
   ];
 
   const tiles = [
