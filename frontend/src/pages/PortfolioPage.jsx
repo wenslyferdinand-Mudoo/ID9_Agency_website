@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import api, { safeArray } from "@/lib/api";
-import { fetchPortfolioList } from "@/lib/portfolio";
+import { fetchPortfolioList, getPortfolioCardImageLoading } from "@/lib/portfolio";
 import RevealText from "@/components/site/RevealText";
 import FinalCTA from "@/components/sections/FinalCTA";
 import { useI18n } from "@/lib/i18n";
@@ -178,7 +178,7 @@ export default function PortfolioPage() {
                     data-testid={`portfolio-grid-card-${p.slug}`}
                   >
                     <Link to={"/portfolio/" + p.slug} className="flex h-full flex-col focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange_impact">
-                      <PortfolioCover project={p} lang={lang} priority={i < 2} />
+                      <PortfolioCover project={p} lang={lang} index={i} />
                       <div className="flex flex-1 flex-col p-5 sm:p-6">
                         <div className="mb-3 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-ui text-[10px] font-semibold uppercase leading-relaxed tracking-[0.18em] text-orange_impact">
@@ -253,10 +253,11 @@ function getCategoryLabel(category, lang) {
   return labels[value] || (category || "");
 }
 
-function PortfolioCover({ project, lang, priority = false }) {
+function PortfolioCover({ project, lang, index = -1 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const title = typeof project.title === "string" ? project.title : "";
   const imageUrl = (typeof project.cover_thumbnail === "string" && project.cover_thumbnail) || (typeof project.cover_image === "string" ? project.cover_image : "");
+  const imageLoading = getPortfolioCardImageLoading(index);
 
   return (
     <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-ink-800">
@@ -264,8 +265,8 @@ function PortfolioCover({ project, lang, priority = false }) {
         <img
           src={imageUrl}
           alt={title}
-          loading={priority ? "eager" : "lazy"}
-          fetchPriority={priority ? "high" : "auto"}
+          loading={imageLoading.loading}
+          fetchPriority={imageLoading.fetchPriority}
           decoding="async"
           onError={() => setImageFailed(true)}
           className="h-full w-full object-contain transition-opacity duration-500 group-hover:opacity-90"
