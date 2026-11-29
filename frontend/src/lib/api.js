@@ -3,7 +3,7 @@ import axios from "axios";
 // Support both the documented legacy variable and the Vercel project variable.
 const configuredBackendUrl =
   process.env.REACT_APP_BACKEND_URL || process.env.REACT_APP_API_URL || "";
-const BACKEND_URL = configuredBackendUrl.trim().replace(/\/+$/, "").replace(/\/api$/i, "");
+const BACKEND_URL = configuredBackendUrl.trim().replace(/\\/+$/, "").replace(/\\/api$/i, "");
 export const API_BASE = BACKEND_URL
   ? BACKEND_URL.endsWith("/api")
     ? BACKEND_URL
@@ -22,6 +22,9 @@ api.interceptors.request.use((config) => {
   }
 
   const token = localStorage.getItem("id9_token");
+  // Keep the exact credential used by this request so a late 401 cannot
+  // invalidate a newer login/session established while the request was pending.
+  config._id9TokenAtRequest = token;
   if (token) {
     config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${token}`;
@@ -37,7 +40,7 @@ api.interceptors.response.use(
   async (error) => {
     const original = error.config;
     const url = original?.url || "";
-    const isAuthEndpoint = /\/auth\/(login|refresh|logout)/.test(url);
+    const isAuthEndpoint = /\\/auth\\/(login|refresh|logout)/.test(url);
     if (
       error.response?.status !== 401 ||
       !original ||
@@ -50,15 +53,26 @@ api.interceptors.response.use(
     }
 
     original._retry = true;
+    const requestToken =
+      original._id9TokenAtRequest ||
+      original.headers?.Authorization?.replace(/^Bearer\\s+/i, "") ||
+      null;
+
     try {
       const performRefresh = async () => {
         const currentToken = localStorage.getItem("id9_token");
-        // Another tab may already have rotated the shared session cookie.
-        if (currentToken && currentToken !== original.headers?.Authorization?.replace(/^Bearer\s+/i, "")) {
-          return currentToken;
-        }
+        // A newer login or another tab already rotated the access token.
+        if (currentToken && currentToken !== requestToken) return currentToken;
+
         const { data } = await api.post("/auth/refresh", {}, { skipAuthRefresh: true });
-        if (!data?.access_token) throw new Error("Refresh response did not include an access token.");
+
+        // Do not overwrite a token installed by a login while refresh was pending.
+        const tokenAfterRefresh = localStorage.getItem("id9_token");
+        if (tokenAfterRefresh !== requestToken) return tokenAfterRefresh;
+        if (!data?.access_token) {
+          throw new Error("Refresh response did not include an access token.");
+        }
+
         localStorage.setItem("id9_token", data.access_token);
         return data.access_token;
       };
@@ -75,12 +89,18 @@ api.interceptors.response.use(
         }
         nextToken = await refreshPromise;
       }
+
+      if (!nextToken) throw new Error("No active authentication token remains.");
       original.headers = original.headers || {};
       original.headers.Authorization = `Bearer ${nextToken}`;
+      original._id9TokenAtRequest = nextToken;
       return api(original);
     } catch (refreshError) {
-      localStorage.removeItem("id9_token");
-      window.dispatchEvent(new Event("id9:auth-expired"));
+      // A failed refresh for an old request must never sign out a newer session.
+      if (localStorage.getItem("id9_token") === requestToken) {
+        localStorage.removeItem("id9_token");
+        window.dispatchEvent(new Event("id9:auth-expired"));
+      }
       return Promise.reject(refreshError);
     }
   }
