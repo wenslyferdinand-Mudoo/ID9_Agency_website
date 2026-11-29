@@ -265,7 +265,7 @@ function PortfolioCover({ project, lang, index = -1 }) {
         <img
           src={imageUrl}
           srcSet={project.cover_thumbnail_srcset || undefined}
-          sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+          sizes="(min-width: 1280px) calc((min(100vw, 80rem) - 7rem) / 3), (min-width: 768px) calc((100vw - 5.25rem) / 2), (min-width: 640px) calc((100vw - 4.25rem) / 2), calc(100vw - 2rem)"
           alt={title}
           loading={imageLoading.loading}
           fetchPriority={imageLoading.fetchPriority}
