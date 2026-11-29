@@ -125,6 +125,13 @@ export default function AdminOverview() {
       action: "Open inbox",
       icon: Mail,
     },
+    {
+      title: "CRM & Leads",
+      description: "Qualify prospects and track their commercial progress.",
+      to: "/admin/crm",
+      action: "Open lead pipeline",
+      icon: Users,
+    },
   ];
 
   const tiles = [
