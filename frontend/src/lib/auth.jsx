@@ -52,11 +52,14 @@ export function AuthProvider({ children }) {
       const { data } = await api.get("/auth/me");
       // A login/logout may have completed while this request was in flight.
       if (authOperationRef.current === operation) setUser(data);
-    } catch {
-      // Never let a stale bootstrap request erase a newer login token/session.
+    } catch (error) {
+      // Only an explicit authorization rejection proves the stored session is invalid.
+      // Network, CORS and 5xx failures are transient and must not destroy a valid token.
+      const status = error?.response?.status;
       if (
         authOperationRef.current === operation &&
-        localStorage.getItem("id9_token") === tokenAtStart
+        localStorage.getItem("id9_token") === tokenAtStart &&
+        (status === 401 || status === 403)
       ) {
         localStorage.removeItem("id9_token");
         setUser(null);
