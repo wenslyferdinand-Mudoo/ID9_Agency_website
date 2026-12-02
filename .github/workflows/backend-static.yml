@@ -1,14 +1,11 @@
 name: Repository Quality Gates
 
 on:
+  # Required PR checks must always be reported; path filters can leave
+  # required contexts pending when GitHub skips a workflow.
   pull_request:
     branches: [main]
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - "studio/**"
-      - ".python-version"
-      - ".github/workflows/**"
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     paths:
@@ -18,6 +15,7 @@ on:
       - ".python-version"
       - ".github/workflows/**"
   workflow_dispatch:
+
 
 # Cancel superseded CI runs for the same PR/branch to reduce queue time.
 concurrency:
