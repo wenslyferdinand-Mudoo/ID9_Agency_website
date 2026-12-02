@@ -12,11 +12,11 @@ import logging
 import hashlib
 from urllib.parse import urlsplit
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
+from typing import List, Optional, Literal
 
 import bcrypt
 import jwt
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, status
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, status, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -232,6 +232,7 @@ class Contact(BaseModel):
     created_at: str
     read: bool = False
     email_status: str = "pending"
+    lead_status: Literal["new", "qualified", "proposal", "won", "lost"] = "new"
 
 
 class PortfolioCreate(BaseModel):
@@ -270,7 +271,7 @@ class BlogCreate(BaseModel):
     cover_image: str = Field(min_length=1, max_length=2048)
     author: str = Field(default="ID9 Editorial", max_length=120)
     read_time: str = Field(default="5 min read", max_length=40)
-    published: bool = True
+    published: bool = False
     featured: bool = False
 
 
@@ -530,12 +531,114 @@ async def list_contacts(current=Depends(get_current_admin)):
     return items
 
 
+async def record_admin_activity(actor: dict, action: str, entity_type: str, entity_id: str, details: Optional[dict] = None) -> None:
+    """Persist a privacy-minimised administrative audit event."""
+    event = {
+        "id": str(uuid.uuid4()),
+        "actor_id": str(actor.get("id", "unknown")),
+        "action": action,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "details": details or {},
+        "occurred_at": utc_now_iso(),
+    }
+    try:
+        await db.admin_activity.insert_one(event)
+    except Exception as exc:
+        logging.exception("[admin-activity] Audit event persistence failed; action=%s entity=%s", action, entity_type)
+        raise HTTPException(
+            status_code=503,
+            detail="The action could not be confirmed because its audit event was not persisted. Contact support before retrying.",
+        ) from exc
+
+
 @api_router.patch("/contact/{contact_id}/read")
 async def mark_read(contact_id: str, current=Depends(get_current_admin)):
-    res = await db.contacts.update_one({"id": contact_id}, {"$set": {"read": True}})
-    if res.matched_count == 0:
+    existing = await db.contacts.find_one({"id": contact_id}, {"_id": 0, "read": 1})
+    if not existing:
         raise HTTPException(status_code=404, detail="Contact not found")
+    if existing.get("read") is True:
+        return {"ok": True, "already_read": True}
+
+    changed_at = utc_now_iso()
+    result = await db.contacts.update_one(
+        {"id": contact_id, "$or": [{"read": False}, {"read": {"$exists": False}}]},
+        {"$set": {"read": True, "read_updated_at": changed_at}},
+    )
+    if result.matched_count == 0:
+        latest = await db.contacts.find_one({"id": contact_id}, {"_id": 0, "read": 1})
+        if not latest:
+            raise HTTPException(status_code=404, detail="Contact not found")
+        if latest.get("read") is True:
+            return {"ok": True, "already_read": True}
+        raise HTTPException(status_code=409, detail="Submission state changed. Refresh and retry.")
+
+    try:
+        await record_admin_activity(current, "contact.mark_read", "submission", contact_id)
+    except HTTPException as audit_error:
+        rollback = await db.contacts.update_one(
+            {"id": contact_id, "read": True, "read_updated_at": changed_at},
+            {"$set": {"read": False}, "$unset": {"read_updated_at": ""}},
+        )
+        if rollback.matched_count:
+            raise HTTPException(
+                status_code=503,
+                detail="The read-state change was rolled back because its audit event could not be recorded. Refresh before retrying.",
+            ) from audit_error
+        raise HTTPException(
+            status_code=503,
+            detail="The audit event could not be recorded and a concurrent update prevented automatic rollback. Refresh the submission before taking further action.",
+        ) from audit_error
     return {"ok": True}
+
+
+@api_router.patch("/contact/{contact_id}/lead-status")
+async def update_lead_status(
+    contact_id: str,
+    lead_status: Literal["new", "qualified", "proposal", "won", "lost"],
+    current=Depends(get_current_admin),
+):
+    """Update the CRM stage with optimistic concurrency and audit-failure rollback."""
+    existing = await db.contacts.find_one({"id": contact_id}, {"_id": 0, "lead_status": 1})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    previous_status = existing.get("lead_status", "new")
+    if previous_status == lead_status:
+        return {"ok": True, "id": contact_id, "lead_status": lead_status, "unchanged": True}
+
+    changed_at = utc_now_iso()
+    stage_filter = (
+        {"id": contact_id, "lead_status": previous_status}
+        if "lead_status" in existing
+        else {"id": contact_id, "$or": [{"lead_status": "new"}, {"lead_status": {"$exists": False}}]}
+    )
+    result = await db.contacts.update_one(
+        stage_filter,
+        {"$set": {"lead_status": lead_status, "lead_status_updated_at": changed_at}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=409, detail="Lead stage changed concurrently. Refresh and retry.")
+
+    try:
+        await record_admin_activity(
+            current, "crm.stage_changed", "lead", contact_id,
+            {"from": previous_status, "to": lead_status},
+        )
+    except HTTPException as audit_error:
+        rollback = await db.contacts.update_one(
+            {"id": contact_id, "lead_status": lead_status, "lead_status_updated_at": changed_at},
+            {"$set": {"lead_status": previous_status}, "$unset": {"lead_status_updated_at": ""}},
+        )
+        if rollback.matched_count:
+            raise HTTPException(
+                status_code=503,
+                detail="The stage change was rolled back because its audit event could not be recorded. Refresh before retrying.",
+            ) from audit_error
+        raise HTTPException(
+            status_code=503,
+            detail="The audit event could not be recorded and a concurrent update prevented automatic rollback. Refresh the lead before taking further action.",
+        ) from audit_error
+    return {"ok": True, "id": contact_id, "lead_status": lead_status}
 
 
 @api_router.delete("/contact/{contact_id}")
@@ -544,6 +647,60 @@ async def delete_contact(contact_id: str, current=Depends(get_current_admin)):
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Contact not found")
     return {"ok": True}
+
+
+# ---------- Admin activity log ----------
+@api_router.get("/admin/activity")
+async def list_admin_activity(
+    limit: int = 50,
+    offset: int = 0,
+    action: Optional[str] = None,
+    current=Depends(get_current_admin),
+):
+    """Return a bounded, privacy-minimised page of administrative audit events."""
+    safe_limit = min(max(limit, 1), 100)
+    safe_offset = max(offset, 0)
+    query = {"action": action} if action else {}
+    cursor = db.admin_activity.find(query, {"_id": 0}).sort("occurred_at", -1).skip(safe_offset).limit(safe_limit)
+    items = await cursor.to_list(safe_limit)
+    total = await db.admin_activity.count_documents(query)
+    return {
+        "items": items,
+        "total": total,
+        "limit": safe_limit,
+        "offset": safe_offset,
+        "generated_at": utc_now_iso(),
+    }
+
+
+# ---------- Admin dashboard ----------
+@api_router.get("/admin/overview")
+async def admin_overview(current=Depends(get_current_admin)):
+    """Return aggregate-only admin metrics without loading or exposing records."""
+    (
+        portfolio_count,
+        journal_published,
+        journal_drafts,
+        submissions_total,
+        submissions_read,
+        email_notifications_failed,
+    ) = await asyncio.gather(
+        db.portfolio.count_documents({}),
+        db.blog.count_documents({"published": True}),
+        db.blog.count_documents({"published": False}),
+        db.contacts.count_documents({}),
+        db.contacts.count_documents({"read": True}),
+        db.contacts.count_documents({"email_status": "failed"}),
+    )
+    return {
+        "portfolio_api_records": portfolio_count,
+        "journal_published": journal_published,
+        "journal_drafts": journal_drafts,
+        "submissions_total": submissions_total,
+        "submissions_unread": max(0, submissions_total - submissions_read),
+        "email_notifications_failed": email_notifications_failed,
+        "generated_at": utc_now_iso(),
+    }
 
 
 # ---------- Portfolio ----------
@@ -598,6 +755,32 @@ async def delete_portfolio(item_id: str, current=Depends(get_current_admin)):
 
 
 # ---------- Blog ----------
+@api_router.get("/admin/blog")
+async def list_admin_blog(
+    category: Optional[str] = None,
+    published: Optional[bool] = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    current=Depends(get_current_admin),
+):
+    """Authenticated editorial listing; unlike public routes, includes drafts."""
+    query: dict = {}
+    if category and category != "all":
+        query["category"] = category
+    if published is not None:
+        query["published"] = published
+
+    total = await db.blog.count_documents(query)
+    items = await (
+        db.blog.find(query, {"_id": 0})
+        .sort([("created_at", -1), ("id", 1)])
+        .skip(offset)
+        .limit(limit)
+        .to_list(length=limit)
+    )
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
 @api_router.get("/blog", response_model=List[BlogPost])
 async def list_blog(category: Optional[str] = None):
     q: dict = {"published": True}
