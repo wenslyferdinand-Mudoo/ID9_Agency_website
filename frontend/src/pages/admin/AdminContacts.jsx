@@ -85,40 +85,35 @@ export default function AdminContacts() {
                 {new Date(c.created_at).toLocaleString()}
               </div>
 
-              <div className="flex min-w-0 items-center justify-between gap-2 border-t border-white/[0.06] pt-3 sm:col-span-12 sm:justify-end sm:border-0 sm:pt-0 md:col-span-12 lg:col-span-12">
-                <span className="text-xs text-white/40 sm:hidden">Open to view details</span>
-                <div className="flex items-center gap-2">
-                  {!c.read && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        markRead(c.id);
-                      }}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 text-xs font-ui text-white/80 transition-colors hover:bg-white/10"
-                      aria-label={`Mark submission from ${c.name} as read`}
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>Mark read</span>
-                    </button>
-                  )}
+
+            </summary>
+
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-3 sm:px-5">
+              <span className="text-xs text-white/40">Submission actions</span>
+              <div className="flex items-center gap-2">
+                {!c.read && (
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      remove(c.id);
-                    }}
-                    className="grid h-11 w-11 place-items-center rounded-full border border-red-500/20 bg-red-500/10 text-red-400 transition-colors hover:bg-red-500/20"
-                    aria-label={`Delete submission from ${c.name}`}
-                    title="Delete submission"
+                    onClick={() => markRead(c.id)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 text-xs font-ui text-white/80 transition-colors hover:bg-white/10"
+                    aria-label={`Mark submission from ${c.name} as read`}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Mark read</span>
                   </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => remove(c.id)}
+                  className="grid h-11 w-11 place-items-center rounded-full border border-red-500/20 bg-red-500/10 text-red-400 transition-colors hover:bg-red-500/20"
+                  aria-label={`Delete submission from ${c.name}`}
+                  title="Delete submission"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
-            </summary>
+            </div>
+
 
             <div className="grid min-w-0 gap-5 border-t border-white/[0.06] px-4 pb-5 pt-4 sm:grid-cols-3 sm:px-5">
               <div className="min-w-0 sm:col-span-2">

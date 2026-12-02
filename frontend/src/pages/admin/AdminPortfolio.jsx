@@ -98,14 +98,14 @@ export default function AdminPortfolio() {
               <div className="flex gap-2 mt-4">
                 <button
                   onClick={() => openEdit(p)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full py-1.5 text-xs font-ui"
+                  className="min-h-11 flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 text-xs font-ui hover:bg-white/10"
                   data-testid={`admin-edit-${p.slug}`}
                 >
                   <Pencil className="w-3 h-3" /> Edit
                 </button>
                 <button
                   onClick={() => onDelete(p.id)}
-                  className="inline-flex items-center justify-center gap-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-full py-1.5 px-3 text-xs font-ui"
+                  aria-label={`Delete project ${p.title}`} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-red-500/20 bg-red-500/10 px-3 text-xs font-ui text-red-400 hover:bg-red-500/20"
                   data-testid={`admin-delete-${p.slug}`}
                 >
                   <Trash2 className="w-3 h-3" />
@@ -117,12 +117,12 @@ export default function AdminPortfolio() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md grid place-items-center p-4" data-testid="admin-portfolio-modal">
-          <div className="bg-ink-800 border border-white/10 rounded-3xl w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-8 relative">
-            <button onClick={close} className="absolute top-4 right-4 text-white/60 hover:text-white">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-2 backdrop-blur-md sm:p-4" data-testid="admin-portfolio-modal">
+          <div className="bg-ink-800 border border-white/10 rounded-3xl w-full max-w-3xl max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain p-4 sm:max-h-[calc(100dvh-2rem)] sm:p-8 relative">
+            <button onClick={close} aria-label="Close editor" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full text-white/60 hover:bg-white/5 hover:text-white sm:right-4 sm:top-4">
               <X className="w-5 h-5" />
             </button>
-            <h2 className="font-display text-3xl font-black tracking-tighter mb-6">
+            <h2 className="pr-12 font-display text-2xl font-black tracking-tight mb-6 sm:text-3xl">
               {editing === "new" ? "New project" : "Edit project"}
             </h2>
             <div className="grid md:grid-cols-2 gap-5">
@@ -154,7 +154,7 @@ export default function AdminPortfolio() {
               <Textarea label="Strategy" value={form.strategy} onChange={set("strategy")} />
               <Input label="Outcome" value={form.outcome} onChange={set("outcome")} full />
               <Input label="Testimonial" value={form.testimonial} onChange={set("testimonial")} full />
-              <label className="md:col-span-2 inline-flex items-center gap-2 text-sm font-ui">
+              <label className="md:col-span-2 inline-flex min-h-11 items-center gap-2 text-sm font-ui">
                 <input
                   type="checkbox"
                   checked={!!form.featured}
@@ -183,10 +183,12 @@ export default function AdminPortfolio() {
 }
 
 function Input({ label, value, onChange, full }) {
+  const fieldId = `admin-portfolio-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className={full ? "md:col-span-2" : ""}>
-      <label className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
+      <label htmlFor={fieldId} className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
       <input
+        id={fieldId}
         value={value || ""}
         onChange={onChange}
         className="min-h-11 w-full rounded-lg border border-white/10 bg-ink-700/60 px-3 py-2 font-inter outline-none focus:border-orange_impact"
@@ -195,10 +197,12 @@ function Input({ label, value, onChange, full }) {
   );
 }
 function Textarea({ label, value, onChange, full }) {
+  const fieldId = `admin-portfolio-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className={full ? "md:col-span-2" : ""}>
-      <label className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
+      <label htmlFor={fieldId} className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
       <textarea
+        id={fieldId}
         value={value || ""}
         onChange={onChange}
         rows={3}
@@ -208,13 +212,15 @@ function Textarea({ label, value, onChange, full }) {
   );
 }
 function Select({ label, value, onChange, options, full }) {
+  const fieldId = `admin-portfolio-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className={full ? "md:col-span-2" : ""}>
-      <label className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
+      <label htmlFor={fieldId} className="text-white/40 font-ui text-xs uppercase tracking-[0.2em] block mb-2">{label}</label>
       <select
+        id={fieldId}
         value={value || ""}
         onChange={onChange}
-        className="w-full bg-ink-700/60 border border-white/10 rounded-lg px-3 py-2 font-inter outline-none focus:border-orange_impact"
+        className="min-h-11 w-full bg-ink-700/60 border border-white/10 rounded-lg px-3 py-2 font-inter outline-none focus:border-orange_impact"
       >
         {options.map((o) => (
           <option key={o} value={o}>

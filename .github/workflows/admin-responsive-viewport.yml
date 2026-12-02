@@ -1,0 +1,46 @@
+name: Admin Responsive Viewport Contracts
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/src/pages/admin/**"
+      - "frontend/scripts/admin-responsive-contract.test.mjs"
+      - "frontend/package.json"
+      - ".github/workflows/admin-responsive-viewport.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-responsive-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  responsive-contracts:
+    name: Admin responsive contracts and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install locked dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Validate responsive layout contracts
+        working-directory: frontend
+        run: npm run test:admin-responsive
+
+      - name: Build production frontend
+        working-directory: frontend
+        run: npm run build
