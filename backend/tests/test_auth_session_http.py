@@ -22,6 +22,29 @@ from fastapi.testclient import TestClient
 import server
 
 
+class FakeCursor:
+    def __init__(self, docs):
+        self.docs = list(docs)
+        self.offset = 0
+        self.maximum = None
+
+    def sort(self, key, direction):
+        self.docs.sort(key=lambda item: item.get(key, ""), reverse=direction < 0)
+        return self
+
+    def skip(self, offset):
+        self.offset = offset
+        return self
+
+    def limit(self, maximum):
+        self.maximum = maximum
+        return self
+
+    async def to_list(self, length):
+        end = self.offset + (self.maximum or length)
+        return deepcopy(self.docs[self.offset:end])
+
+
 class FakeCollection:
     def __init__(self, docs=None):
         self.docs = list(docs or [])
@@ -37,11 +60,18 @@ class FakeCollection:
                 return False
         return True
 
+    async def count_documents(self, query):
+        return sum(1 for doc in self.docs if self.matches(doc, query))
+
     async def find_one(self, query, projection=None):
         for doc in self.docs:
             if self.matches(doc, query):
                 return deepcopy(doc)
         return None
+
+    def find(self, query=None, projection=None):
+        query = query or {}
+        return FakeCursor([doc for doc in self.docs if self.matches(doc, query)])
 
     async def insert_one(self, doc):
         self.docs.append(deepcopy(doc))
@@ -87,6 +117,7 @@ def api(monkeypatch):
     database = SimpleNamespace(
         users=users, auth_sessions=FakeCollection(), rate_limits=FakeCollection(),
         portfolio=FakeCollection(), blog=FakeCollection(), contacts=FakeCollection(),
+        admin_activity=FakeCollection(),
     )
     monkeypatch.setattr(server, "db", database)
     # Do not enter TestClient's lifespan context: startup intentionally pings
@@ -296,3 +327,165 @@ def test_cors_preflight_rejects_untrusted_frontend_origin(api):
 
     assert response.status_code == 400
     assert response.headers.get("access-control-allow-origin") is None
+
+
+
+
+def test_crm_lead_status_is_admin_only_and_updates_existing_submission(api):
+    client, database, _ = api
+    database.contacts.docs.append({
+        "id": "lead-1", "name": "Prospect", "email": "prospect@example.test",
+        "message": "A sufficiently detailed project request.",
+        "created_at": "2026-11-28T12:00:00+00:00", "read": False,
+    })
+
+    assert client.patch(
+        "/api/contact/lead-1/lead-status?lead_status=qualified"
+    ).status_code == 401
+
+    access, _ = login(client)
+    updated = client.patch(
+        "/api/contact/lead-1/lead-status?lead_status=qualified",
+        headers=bearer(access),
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["lead_status"] == "qualified"
+    assert database.contacts.docs[0]["lead_status"] == "qualified"
+    assert "message" not in updated.text
+    assert "email" not in updated.text
+
+
+def test_crm_lead_status_rejects_unknown_lead_and_invalid_stage(api):
+    client, _, _ = api
+    access, _ = login(client)
+    headers = bearer(access)
+
+    missing = client.patch(
+        "/api/contact/missing/lead-status?lead_status=qualified",
+        headers=headers,
+    )
+    assert missing.status_code == 404
+
+    invalid = client.patch(
+        "/api/contact/missing/lead-status?lead_status=archived",
+        headers=headers,
+    )
+    assert invalid.status_code == 422
+
+
+def test_admin_overview_returns_exact_aggregate_counts_without_exposing_records(api):
+    client, database, _ = api
+    assert client.get("/api/admin/overview").status_code == 401
+
+    database.portfolio.docs.extend([
+        {"id": "p-1"}, {"id": "p-2"}, {"id": "p-3"},
+    ])
+    database.blog.docs.extend([
+        {"id": "b-1", "published": True},
+        {"id": "b-2", "published": True},
+        {"id": "b-3", "published": False},
+    ])
+    database.contacts.docs.extend(
+        {"id": f"c-{index}", "read": index % 2 == 0,
+         "email_status": "failed" if index in (1, 4) else "sent",
+         "email": f"private-{index}@example.test", "message": "private"}
+        for index in range(503)
+    )
+    # Legacy records without a read flag are unread, matching the previous UI behavior.
+    database.contacts.docs.append({
+        "id": "legacy-unread", "email": "legacy@example.test", "message": "private"
+    })
+
+    access, _ = login(client)
+    response = client.get("/api/admin/overview", headers=bearer(access))
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["portfolio_api_records"] == 3
+    assert payload["journal_published"] == 2
+    assert payload["journal_drafts"] == 1
+    assert payload["submissions_total"] == 504
+    assert payload["submissions_unread"] == 252
+    assert payload["email_notifications_failed"] == 2
+    assert isinstance(payload["generated_at"], str)
+    assert "private-1@example.test" not in response.text
+    assert "private" not in response.text
+
+
+def test_admin_overview_rejects_non_admin_role(api):
+    client, database, _ = api
+    access, _ = login(client)
+    database.users.docs[0]["role"] = "editor"
+    response = client.get("/api/admin/overview", headers=bearer(access))
+    assert response.status_code == 403
+
+
+def test_admin_activity_records_crm_stage_changes_and_is_paginated(api):
+    client, database, _ = api
+    database.contacts.docs.append({
+        "id": "lead-audit-1", "name": "Private Prospect",
+        "email": "private@example.test", "message": "Private brief",
+        "lead_status": "new",
+    })
+    access, _ = login(client)
+    headers = bearer(access)
+
+    changed = client.patch(
+        "/api/contact/lead-audit-1/lead-status?lead_status=qualified",
+        headers=headers,
+    )
+    assert changed.status_code == 200, changed.text
+    events = database.admin_activity.docs
+    assert len(events) == 1
+    assert events[0]["action"] == "crm.stage_changed"
+    assert events[0]["entity_type"] == "lead"
+    assert events[0]["entity_id"] == "lead-audit-1"
+    assert events[0]["details"] == {"from": "new", "to": "qualified"}
+    assert "email" not in str(events[0]).lower()
+    assert "message" not in str(events[0]).lower()
+
+    assert client.get("/api/admin/activity").status_code == 401
+    page = client.get("/api/admin/activity?limit=1&offset=0", headers=headers)
+    assert page.status_code == 200, page.text
+    payload = page.json()
+    assert payload["total"] == 1
+    assert payload["limit"] == 1
+    assert payload["items"][0]["action"] == "crm.stage_changed"
+    assert "Private Prospect" not in page.text
+    assert "private@example.test" not in page.text
+
+
+def test_admin_activity_filter_and_limit_are_bounded(api):
+    client, database, _ = api
+    database.admin_activity.docs.extend([
+        {"id": f"event-{i}", "actor_id": "admin-1",
+         "action": "contact.mark_read" if i % 2 else "crm.stage_changed",
+         "entity_type": "submission", "entity_id": f"record-{i}",
+         "details": {}, "occurred_at": f"2026-11-29T12:00:{i:02d}+00:00"}
+        for i in range(5)
+    ])
+    access, _ = login(client)
+    response = client.get(
+        "/api/admin/activity?limit=500&action=crm.stage_changed",
+        headers=bearer(access),
+    )
+    assert response.status_code == 200
+    assert response.json()["limit"] == 100
+    assert response.json()["total"] == 3
+    assert all(item["action"] == "crm.stage_changed" for item in response.json()["items"])
+
+
+def test_crm_stage_change_returns_service_unavailable_if_audit_write_fails(api, monkeypatch):
+    client, database, _ = api
+    database.contacts.docs.append({"id": "lead-audit-fail", "lead_status": "new"})
+    access, _ = login(client)
+
+    async def fail_insert(event):
+        raise RuntimeError("simulated audit storage outage")
+
+    monkeypatch.setattr(database.admin_activity, "insert_one", fail_insert)
+    response = client.patch(
+        "/api/contact/lead-audit-fail/lead-status?lead_status=won",
+        headers=bearer(access),
+    )
+    assert response.status_code == 503
+    assert database.contacts.docs[0]["lead_status"] == "won"
