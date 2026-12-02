@@ -207,3 +207,26 @@ def test_contact_optional_text_length_limits(field, limit):
     payload[field] = "X" * (limit + 1)
     with pytest.raises(ValidationError):
         server.ContactCreate(**payload)
+
+
+def test_issue_session_tokens_accepts_datetimes_decoded_by_pymongo_defaults():
+    """MongoDB returns naive datetimes with default codec options.
+
+    Refreshing a session must not crash when the stored absolute expiry is naive.
+    """
+    from datetime import datetime, timedelta, timezone
+    from bson import decode, encode
+
+    user = {"id": "user-1", "email": "admin@example.com"}
+    far = datetime.now(timezone.utc) + timedelta(days=90)
+    stored_far = decode(encode({"absolute_expires_at": far}))["absolute_expires_at"]
+    assert stored_far.tzinfo is None  # this is what Motor returns without tz_aware
+
+    _, _, _, refresh_exp = server._issue_session_tokens(user, "sid-1", stored_far)
+    assert refresh_exp.tzinfo is not None
+
+    soon = datetime.now(timezone.utc) + timedelta(days=1)
+    stored_soon = decode(encode({"absolute_expires_at": soon}))["absolute_expires_at"]
+    _, _, _, capped = server._issue_session_tokens(user, "sid-1", stored_soon)
+    assert capped.tzinfo is not None
+    assert abs((capped - soon).total_seconds()) < 1  # session end caps the refresh expiry
