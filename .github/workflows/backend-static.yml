@@ -175,7 +175,7 @@ jobs:
               "",
               "_This audit is informational and does not fail CI. Review and remediation are tracked separately._",
               ""
-            ].join("\\n");
+            ].join("\n");
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
           '
       - name: Upload dependency audit report
