@@ -100,6 +100,7 @@ def login(client):
     response = client.post(
         "/api/auth/login",
         json={"email": "admin@example.com", "password": "correct-test-password"},
+        headers=origin_headers(),
     )
     assert response.status_code == 200, response.text
     assert response.json()["access_token"]
@@ -109,6 +110,10 @@ def login(client):
 
 def bearer(token):
     return {"Authorization": f"Bearer {token}"}
+
+
+def origin_headers(origin="https://id9-agency-website.vercel.app"):
+    return {"Origin": origin}
 
 
 def test_issue_session_tokens_normalizes_naive_absolute_expiry_to_utc():
@@ -156,7 +161,7 @@ def test_refresh_rotates_cookie_and_reuse_revokes_entire_session(api):
     access, old_refresh = login(client)
     old_session_id = database.auth_sessions.docs[0]["id"]
 
-    rotated = client.post("/api/auth/refresh")
+    rotated = client.post("/api/auth/refresh", headers=origin_headers())
     assert rotated.status_code == 200, rotated.text
     next_access = rotated.json()["access_token"]
     new_refresh = rotated.cookies[server.AUTH_COOKIE_NAME]
@@ -177,7 +182,7 @@ def test_refresh_rotates_cookie_and_reuse_revokes_entire_session(api):
 def test_logout_revokes_session_and_clears_refresh_cookie(api):
     client, database, _ = api
     access, _ = login(client)
-    response = client.post("/api/auth/logout")
+    response = client.post("/api/auth/logout", headers=origin_headers())
     assert response.status_code == 200
     assert database.auth_sessions.docs[0]["revoked"] is True
     assert client.get("/api/auth/me", headers=bearer(access)).status_code == 401
@@ -193,14 +198,14 @@ def test_bad_password_and_non_admin_login_are_rejected(api):
     client, database, _ = api
     bad = client.post("/api/auth/login", json={
         "email": "admin@example.com", "password": "wrong-password"
-    })
+    }, headers=origin_headers())
     assert bad.status_code == 401
 
     awaitable = database.users.docs[0]
     awaitable["role"] = "editor"
     denied = client.post("/api/auth/login", json={
         "email": "admin@example.com", "password": "correct-test-password"
-    })
+    }, headers=origin_headers())
     assert denied.status_code == 403
     assert not database.auth_sessions.docs
 
