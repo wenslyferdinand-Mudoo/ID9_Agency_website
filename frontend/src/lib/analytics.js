@@ -4,7 +4,6 @@ export const ANALYTICS_CONSENT_KEY = "id9_analytics_consent_v1";
 const PRODUCTION_HOSTNAME = "id9-agency-website.vercel.app";
 const VERCEL_PREVIEW_PREFIX = "id9-agency-website-";
 const VERCEL_SUFFIX = ".vercel.app";
-const RENDER_STAGING_HOSTNAME = "id9-backend-staging.onrender.com";
 
 export function getAnalyticsEnvironment() {
   if (typeof window === "undefined") return "unknown";
@@ -12,13 +11,16 @@ export function getAnalyticsEnvironment() {
 
   if (hostname === PRODUCTION_HOSTNAME) return "production";
   if (hostname.startsWith(VERCEL_PREVIEW_PREFIX) && hostname.endsWith(VERCEL_SUFFIX)) return "preview";
-  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]") return "localhost";
-  if (hostname === RENDER_STAGING_HOSTNAME) return "render_staging";
   return "other";
 }
 
 export function isAnalyticsEnvironmentAllowed() {
-  return ["production", "preview", "localhost", "render_staging"].includes(getAnalyticsEnvironment());
+  return ["production", "preview"].includes(getAnalyticsEnvironment());
+}
+
+export function isAnalyticsRouteAllowed(pathname) {
+  const path = pathname ?? (typeof window !== "undefined" ? window.location.pathname : "");
+  return path !== "/admin" && !path.startsWith("/admin/");
 }
 
 export function getAnalyticsConsent() {
@@ -43,7 +45,7 @@ export function saveAnalyticsConsent(value) {
 }
 
 export function trackAnalyticsEvent(eventName, parameters = {}) {
-  if (!isAnalyticsEnvironmentAllowed() || getAnalyticsConsent() !== "granted") return;
+  if (!isAnalyticsEnvironmentAllowed() || !isAnalyticsRouteAllowed() || getAnalyticsConsent() !== "granted") return;
   if (typeof window.gtag !== "function") return;
   window.gtag("event", eventName, {
     ...parameters,
