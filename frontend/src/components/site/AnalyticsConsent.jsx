@@ -12,7 +12,10 @@ import {
 
 function initializeGoogleAnalytics() {
   if (!isProductionSite() || getAnalyticsConsent() !== "granted") return false;
-  if (window.__id9Ga4Initialized) return true;
+  if (window.__id9Ga4Initialized) {
+    window.gtag("consent", "update", { analytics_storage: "granted" });
+    return true;
+  }
 
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function gtag() {
@@ -46,6 +49,13 @@ export function AnalyticsTracker() {
 
   useEffect(() => {
     const syncConsent = () => {
+      if (location.pathname.startsWith("/admin")) {
+        if (typeof window.gtag === "function") {
+          window.gtag("consent", "update", { analytics_storage: "denied" });
+        }
+        setEnabled(false);
+        return;
+      }
       const allowed = initializeGoogleAnalytics();
       setEnabled(allowed);
       if (!allowed && typeof window.gtag === "function") {
@@ -56,7 +66,7 @@ export function AnalyticsTracker() {
     syncConsent();
     window.addEventListener("id9:analytics-consent-updated", syncConsent);
     return () => window.removeEventListener("id9:analytics-consent-updated", syncConsent);
-  }, []);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!enabled || !isProductionSite() || location.pathname.startsWith("/admin")) return;
