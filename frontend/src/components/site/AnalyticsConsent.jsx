@@ -6,12 +6,13 @@ import {
   GA4_MEASUREMENT_ID,
   getAnalyticsConsent,
   isAnalyticsEnvironmentAllowed,
+  isAnalyticsRouteAllowed,
   saveAnalyticsConsent,
   trackAnalyticsEvent,
 } from "@/lib/analytics";
 
 function initializeGoogleAnalytics() {
-  if (!isAnalyticsEnvironmentAllowed() || getAnalyticsConsent() !== "granted") return false;
+  if (!isAnalyticsEnvironmentAllowed() || !isAnalyticsRouteAllowed() || getAnalyticsConsent() !== "granted") return false;
   if (window.__id9Ga4Initialized) {
     window.gtag("consent", "update", { analytics_storage: "granted" });
     return true;
@@ -55,9 +56,10 @@ export function AnalyticsTracker() {
 
   useEffect(() => {
     const syncConsent = () => {
-      const allowed = initializeGoogleAnalytics();
-      setEnabled(allowed);
-      if (!allowed && typeof window.gtag === "function") {
+      const allowed = isAnalyticsEnvironmentAllowed() && isAnalyticsRouteAllowed(location.pathname);
+      const initialized = allowed && initializeGoogleAnalytics();
+      setEnabled(Boolean(initialized));
+      if (!initialized && typeof window.gtag === "function") {
         window.gtag("consent", "update", { analytics_storage: "denied" });
       }
     };
@@ -68,22 +70,21 @@ export function AnalyticsTracker() {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!enabled || !isAnalyticsEnvironmentAllowed()) return;
-    const isAdmin = location.pathname.startsWith("/admin");
-    const trackedPath = isAdmin ? "/admin" : location.pathname;
+    if (!enabled || !isAnalyticsEnvironmentAllowed() || !isAnalyticsRouteAllowed(location.pathname)) return;
+    const trackedPath = location.pathname;
     if (lastPageView.current === trackedPath) return;
     lastPageView.current = trackedPath;
 
     trackAnalyticsEvent("page_view", {
-      page_title: isAdmin ? "ID9 Admin" : document.title,
+      page_title: document.title,
       page_location: `${window.location.origin}${trackedPath}`,
       page_path: trackedPath,
-      page_type: isAdmin ? "admin" : "public",
+      page_type: "public",
     });
   }, [enabled, location.pathname]);
 
   useEffect(() => {
-    if (!enabled || !isAnalyticsEnvironmentAllowed()) return undefined;
+    if (!enabled || !isAnalyticsEnvironmentAllowed() || !isAnalyticsRouteAllowed(location.pathname)) return undefined;
 
     const handleClick = (event) => {
       const anchor = event.target?.closest?.("a[href]");
@@ -98,13 +99,14 @@ export function AnalyticsTracker() {
 
     document.addEventListener("click", handleClick, true);
     return () => document.removeEventListener("click", handleClick, true);
-  }, [enabled]);
+  }, [enabled, location.pathname]);
 
   return null;
 }
 
 export default function AnalyticsConsent() {
   const { lang } = useI18n();
+  const location = useLocation();
   const [open, setOpen] = useState(() => {
     try {
       return !window.localStorage.getItem(ANALYTICS_CONSENT_KEY);
@@ -119,6 +121,8 @@ export default function AnalyticsConsent() {
     saveAnalyticsConsent(value);
     setOpen(false);
   };
+
+  if (!isAnalyticsRouteAllowed(location.pathname)) return null;
 
   return (
     <>
