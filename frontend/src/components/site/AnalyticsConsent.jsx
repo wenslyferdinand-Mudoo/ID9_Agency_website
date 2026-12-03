@@ -95,7 +95,13 @@ export default function AnalyticsConsent() {
   const { lang } = useI18n();
   const location = useLocation();
   const [consent, setConsent] = useState(getAnalyticsConsent);
-  const [open, setOpen] = useState(consent === "denied" && !window.localStorage?.getItem?.(ANALYTICS_CONSENT_KEY));
+  const [open, setOpen] = useState(() => {
+    try {
+      return !window.localStorage.getItem(ANALYTICS_CONSENT_KEY);
+    } catch {
+      return true;
+    }
+  });
 
   const isFrench = lang === "fr";
   const isAdmin = location.pathname.startsWith("/admin");
