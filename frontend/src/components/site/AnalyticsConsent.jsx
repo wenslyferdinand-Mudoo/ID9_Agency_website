@@ -69,14 +69,16 @@ export function AnalyticsTracker() {
 
   useEffect(() => {
     if (!enabled || !isAnalyticsEnvironmentAllowed()) return;
-    if (lastPageView.current === location.pathname) return;
-    lastPageView.current = location.pathname;
+    const isAdmin = location.pathname.startsWith("/admin");
+    const trackedPath = isAdmin ? "/admin" : location.pathname;
+    if (lastPageView.current === trackedPath) return;
+    lastPageView.current = trackedPath;
 
     trackAnalyticsEvent("page_view", {
-      page_title: document.title,
-      page_location: `${window.location.origin}${location.pathname}`,
-      page_path: location.pathname,
-      page_type: location.pathname.startsWith("/admin") ? "admin" : "public",
+      page_title: isAdmin ? "ID9 Admin" : document.title,
+      page_location: `${window.location.origin}${trackedPath}`,
+      page_path: trackedPath,
+      page_type: isAdmin ? "admin" : "public",
     });
   }, [enabled, location.pathname]);
 
