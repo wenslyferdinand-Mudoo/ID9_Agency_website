@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useI18n } from "@/lib/i18n";
 import {
   ANALYTICS_CONSENT_KEY,
   GA4_MEASUREMENT_ID,
-  getAnalyticsConsent,
   isProductionSite,
   saveAnalyticsConsent,
   trackAnalyticsEvent,
@@ -94,7 +93,6 @@ export function AnalyticsTracker() {
 export default function AnalyticsConsent() {
   const { lang } = useI18n();
   const location = useLocation();
-  const [consent, setConsent] = useState(getAnalyticsConsent);
   const [open, setOpen] = useState(() => {
     try {
       return !window.localStorage.getItem(ANALYTICS_CONSENT_KEY);
@@ -106,15 +104,8 @@ export default function AnalyticsConsent() {
   const isFrench = lang === "fr";
   const isAdmin = location.pathname.startsWith("/admin");
 
-  useEffect(() => {
-    const sync = (event) => setConsent(event.detail || getAnalyticsConsent());
-    window.addEventListener("id9:analytics-consent-updated", sync);
-    return () => window.removeEventListener("id9:analytics-consent-updated", sync);
-  }, []);
-
   const choose = (value) => {
     saveAnalyticsConsent(value);
-    setConsent(value);
     setOpen(false);
   };
 
