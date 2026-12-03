@@ -5,13 +5,13 @@ import {
   ANALYTICS_CONSENT_KEY,
   GA4_MEASUREMENT_ID,
   getAnalyticsConsent,
-  isProductionSite,
+  isAnalyticsEnvironmentAllowed,
   saveAnalyticsConsent,
   trackAnalyticsEvent,
 } from "@/lib/analytics";
 
 function initializeGoogleAnalytics() {
-  if (!isProductionSite() || getAnalyticsConsent() !== "granted") return false;
+  if (!isAnalyticsEnvironmentAllowed() || getAnalyticsConsent() !== "granted") return false;
   if (window.__id9Ga4Initialized) {
     window.gtag("consent", "update", { analytics_storage: "granted" });
     return true;
@@ -55,13 +55,6 @@ export function AnalyticsTracker() {
 
   useEffect(() => {
     const syncConsent = () => {
-      if (location.pathname.startsWith("/admin")) {
-        if (typeof window.gtag === "function") {
-          window.gtag("consent", "update", { analytics_storage: "denied" });
-        }
-        setEnabled(false);
-        return;
-      }
       const allowed = initializeGoogleAnalytics();
       setEnabled(allowed);
       if (!allowed && typeof window.gtag === "function") {
@@ -75,7 +68,7 @@ export function AnalyticsTracker() {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!enabled || !isProductionSite() || location.pathname.startsWith("/admin")) return;
+    if (!enabled || !isAnalyticsEnvironmentAllowed()) return;
     if (lastPageView.current === location.pathname) return;
     lastPageView.current = location.pathname;
 
@@ -83,11 +76,12 @@ export function AnalyticsTracker() {
       page_title: document.title,
       page_location: `${window.location.origin}${location.pathname}`,
       page_path: location.pathname,
+      page_type: location.pathname.startsWith("/admin") ? "admin" : "public",
     });
   }, [enabled, location.pathname]);
 
   useEffect(() => {
-    if (!enabled || !isProductionSite()) return undefined;
+    if (!enabled || !isAnalyticsEnvironmentAllowed()) return undefined;
 
     const handleClick = (event) => {
       const anchor = event.target?.closest?.("a[href]");
@@ -109,7 +103,6 @@ export function AnalyticsTracker() {
 
 export default function AnalyticsConsent() {
   const { lang } = useI18n();
-  const location = useLocation();
   const [open, setOpen] = useState(() => {
     try {
       return !window.localStorage.getItem(ANALYTICS_CONSENT_KEY);
@@ -119,14 +112,11 @@ export default function AnalyticsConsent() {
   });
 
   const isFrench = lang === "fr";
-  const isAdmin = location.pathname.startsWith("/admin");
 
   const choose = (value) => {
     saveAnalyticsConsent(value);
     setOpen(false);
   };
-
-  if (isAdmin) return null;
 
   return (
     <>
