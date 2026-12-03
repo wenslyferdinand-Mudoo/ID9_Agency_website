@@ -127,7 +127,7 @@ export default function AnalyticsConsent() {
       {open && (
         <section
           aria-label={isFrench ? "Préférences de confidentialité" : "Privacy preferences"}
-          className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-3xl rounded-2xl border border-white/15 bg-[#111014] p-5 shadow-2xl sm:inset-x-6 sm:bottom-6 sm:p-6"
+          className="fixed inset-x-3 bottom-24 z-[100] mx-auto max-w-3xl rounded-2xl border border-white/15 bg-[#111014] p-5 shadow-2xl sm:inset-x-6 sm:bottom-6 sm:p-6"
           role="dialog"
           aria-live="polite"
         >
@@ -162,7 +162,7 @@ export default function AnalyticsConsent() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-3 left-3 z-[90] rounded-full border border-white/20 bg-[#111014]/90 px-3 py-2 font-ui text-xs text-white/75 shadow-lg backdrop-blur hover:text-white sm:bottom-5 sm:left-5"
+          className="fixed bottom-20 left-3 z-[90] rounded-full border border-white/20 bg-[#111014]/90 px-3 py-2 font-ui text-xs text-white/75 shadow-lg backdrop-blur hover:text-white sm:bottom-5 sm:left-5"
           aria-label={isFrench ? "Modifier les préférences de confidentialité" : "Change privacy preferences"}
         >
           {isFrench ? "Confidentialité" : "Privacy settings"}
