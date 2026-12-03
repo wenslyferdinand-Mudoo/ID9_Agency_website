@@ -111,6 +111,36 @@ def bearer(token):
     return {"Authorization": f"Bearer {token}"}
 
 
+def test_issue_session_tokens_normalizes_naive_absolute_expiry_to_utc():
+    absolute_expiry = datetime.now(timezone.utc) + timedelta(days=7)
+    naive_expiry = absolute_expiry.replace(tzinfo=None)
+
+    _, refresh_token, _, refresh_expiry = server._issue_session_tokens(
+        {"id": "admin-1", "email": "admin@example.com"},
+        "naive-expiry-session",
+        naive_expiry,
+    )
+
+    assert refresh_token
+    assert refresh_expiry.tzinfo == timezone.utc
+    assert refresh_expiry == naive_expiry.replace(tzinfo=timezone.utc)
+
+
+def test_issue_session_tokens_converts_aware_absolute_expiry_to_utc():
+    offset = timezone(timedelta(hours=-5))
+    absolute_expiry = datetime.now(offset) + timedelta(days=7)
+
+    _, refresh_token, _, refresh_expiry = server._issue_session_tokens(
+        {"id": "admin-1", "email": "admin@example.com"},
+        "offset-expiry-session",
+        absolute_expiry,
+    )
+
+    assert refresh_token
+    assert refresh_expiry.tzinfo == timezone.utc
+    assert refresh_expiry == absolute_expiry.astimezone(timezone.utc)
+
+
 def test_login_sets_httponly_refresh_cookie_and_access_session_works(api):
     client, database, _ = api
     access, refresh_cookie = login(client)
