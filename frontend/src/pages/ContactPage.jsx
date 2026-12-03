@@ -219,7 +219,7 @@ export default function ContactPage() {
                 <form id="contact-form" tabIndex="-1" autoComplete="on" onFocusCapture={() => {
                   if (!formStarted.current) {
                     formStarted.current = true;
-                    trackAnalyticsEvent("form_start", { form_id: "contact-form" });
+                    trackAnalyticsEvent("contact_form_start", { form_id: "contact-form" });
                   }
                 }} onSubmit={submit} className="space-y-6 scroll-mt-28 focus:outline-none" data-testid="contact-form" aria-busy={submitting}>
                   <div className="grid gap-5 sm:gap-6 md:grid-cols-2">
