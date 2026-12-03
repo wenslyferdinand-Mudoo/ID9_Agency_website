@@ -3,7 +3,7 @@
 ## Configuration
 - Property: `ID9_AGENCY`
 - Web stream: `ID9_AGENCY — Website`
-- Measurement ID: `G-16472299190`
+- Measurement ID: `G-T2VYJ2CK9M`
 - Production hostname: `id9-agency-website.vercel.app`
 
 The frontend loads Google Analytics only on the exact production hostname and only after a visitor accepts analytics in the privacy preferences banner. Preview, Staging, localhost, and `/admin/*` are excluded.
