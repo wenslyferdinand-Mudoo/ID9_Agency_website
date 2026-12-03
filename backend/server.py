@@ -66,12 +66,28 @@ def verify_password(plain: str, hashed: str) -> bool:
         return False
 
 
+def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
+    """Return a timezone-aware UTC datetime.
+
+    Motor/PyMongo return naive datetimes (already in UTC) unless the client is
+    created with tz_aware=True. Normalize values read from MongoDB before
+    comparing them with timezone-aware values.
+    """
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def _issue_session_tokens(
     user: dict, session_id: str, absolute_expiry: Optional[datetime] = None
 ) -> tuple[str, str, str, datetime]:
     now = datetime.now(timezone.utc)
     refresh_jti = str(uuid.uuid4())
     refresh_exp = now + timedelta(days=REFRESH_TOKEN_EXPIRES_DAYS)
+    # MongoDB returns naive UTC datetimes by default; normalise before comparison.
+    absolute_expiry = _as_utc(absolute_expiry)
     if absolute_expiry is not None:
         refresh_exp = min(refresh_exp, absolute_expiry)
     common = {"sub": user["id"], "email": user["email"], "sid": session_id}
