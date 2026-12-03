@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useI18n } from "@/lib/i18n";
 import {
   ANALYTICS_CONSENT_KEY,
   GA4_MEASUREMENT_ID,
+  getAnalyticsConsent,
   isProductionSite,
   saveAnalyticsConsent,
   trackAnalyticsEvent,
