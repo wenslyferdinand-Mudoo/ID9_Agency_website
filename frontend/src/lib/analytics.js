@@ -1,4 +1,4 @@
-export const GA4_MEASUREMENT_ID = "G-16472299190";
+export const GA4_MEASUREMENT_ID = "G-T2VYJ2CK9M";
 export const ANALYTICS_CONSENT_KEY = "id9_analytics_consent_v1";
 const PRODUCTION_HOSTNAME = "id9-agency-website.vercel.app";
 
