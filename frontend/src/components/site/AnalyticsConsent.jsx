@@ -114,12 +114,22 @@ export default function AnalyticsConsent() {
       return true;
     }
   });
+  const [customizing, setCustomizing] = useState(false);
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(() => getAnalyticsConsent() === "granted");
 
   const isFrench = lang === "fr";
 
   const choose = (value) => {
     saveAnalyticsConsent(value);
+    setAnalyticsEnabled(value === "granted");
+    setCustomizing(false);
     setOpen(false);
+  };
+
+  const openPreferences = () => {
+    setAnalyticsEnabled(getAnalyticsConsent() === "granted");
+    setCustomizing(false);
+    setOpen(true);
   };
 
   if (!isAnalyticsRouteAllowed(location.pathname)) return null;
@@ -127,47 +137,99 @@ export default function AnalyticsConsent() {
   return (
     <>
       {open && (
-        <section
+        <aside
           aria-label={isFrench ? "Préférences de confidentialité" : "Privacy preferences"}
-          className="fixed inset-x-3 bottom-24 z-[100] mx-auto max-w-3xl rounded-2xl border border-white/15 bg-[#111014] p-5 shadow-2xl sm:inset-x-6 sm:bottom-6 sm:p-6"
-          role="dialog"
-          aria-live="polite"
+          className="fixed inset-x-3 bottom-20 z-[100] mx-auto max-w-2xl rounded-xl border border-white/10 bg-[#111014]/95 p-4 shadow-xl shadow-black/20 backdrop-blur-xl sm:inset-x-6 sm:bottom-5 sm:p-5"
+          role="region"
         >
-          <p className="font-display text-lg font-semibold text-white">
-            {isFrench ? "Préférences de confidentialité" : "Privacy preferences"}
-          </p>
-          <p className="mt-2 max-w-2xl font-inter text-sm leading-relaxed text-white/70">
-            {isFrench
-              ? "Avec votre accord, Google Analytics mesure l’audience de ce site. Aucun champ du formulaire de contact n’est transmis à Google Analytics. Vous pouvez refuser et modifier votre choix à tout moment."
-              : "With your permission, Google Analytics measures this website’s audience. Contact form fields are never sent to Google Analytics. You can decline and change your choice at any time."}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="font-display text-sm font-semibold tracking-wide text-white">
+                {isFrench ? "Votre confidentialité" : "Your privacy"}
+              </p>
+              <p className="mt-1.5 max-w-xl font-inter text-xs leading-relaxed text-white/65 sm:text-sm">
+                {isFrench
+                  ? "ID9 utilise des statistiques d’audience pour améliorer le site. Aucun contenu de formulaire n’est transmis à Google Analytics."
+                  : "ID9 uses audience analytics to improve the website. No form content is sent to Google Analytics."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="shrink-0 rounded-full p-1 text-white/45 transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              aria-label={isFrench ? "Fermer" : "Close"}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+
+          {customizing && (
+            <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.04] p-3">
+              <label className="flex cursor-pointer items-start gap-3 text-xs text-white/80 sm:text-sm">
+                <input
+                  type="checkbox"
+                  checked={analyticsEnabled}
+                  onChange={(event) => setAnalyticsEnabled(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-orange-500"
+                />
+                <span>
+                  <span className="block font-medium text-white">
+                    {isFrench ? "Statistiques d’audience" : "Audience analytics"}
+                  </span>
+                  <span className="mt-0.5 block leading-relaxed text-white/55">
+                    {isFrench
+                      ? "Autoriser Google Analytics à mesurer la fréquentation et l’utilisation des pages publiques."
+                      : "Allow Google Analytics to measure visits and usage of public pages."}
+                  </span>
+                </span>
+              </label>
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => choose("granted")}
-              className="min-h-11 rounded-full bg-orange_impact px-5 py-2.5 font-ui text-sm font-semibold text-ink-900 hover:bg-gold_light"
+              className="min-h-9 rounded-full bg-orange_impact px-4 py-2 font-ui text-xs font-semibold text-ink-900 transition hover:bg-gold_light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              {isFrench ? "Accepter les statistiques" : "Accept analytics"}
+              {isFrench ? "Accepter" : "Accept"}
             </button>
             <button
               type="button"
               onClick={() => choose("denied")}
-              className="min-h-11 rounded-full border border-white/25 px-5 py-2.5 font-ui text-sm text-white hover:bg-white/10"
+              className="min-h-9 rounded-full border border-white/20 px-4 py-2 font-ui text-xs text-white/80 transition hover:border-white/40 hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               {isFrench ? "Refuser" : "Decline"}
             </button>
+            {customizing ? (
+              <button
+                type="button"
+                onClick={() => choose(analyticsEnabled ? "granted" : "denied")}
+                className="min-h-9 rounded-full px-3 py-2 font-ui text-xs font-medium text-white/80 underline decoration-white/30 underline-offset-4 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {isFrench ? "Enregistrer" : "Save preferences"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCustomizing(true)}
+                className="min-h-9 rounded-full px-3 py-2 font-ui text-xs text-white/65 underline decoration-white/25 underline-offset-4 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {isFrench ? "Personnaliser" : "Customize"}
+              </button>
+            )}
           </div>
-        </section>
+        </aside>
       )}
 
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
-          className="fixed bottom-20 left-3 z-[90] rounded-full border border-white/20 bg-[#111014]/90 px-3 py-2 font-ui text-xs text-white/75 shadow-lg backdrop-blur hover:text-white sm:bottom-5 sm:left-5"
+          onClick={openPreferences}
+          className="fixed bottom-20 left-3 z-[90] rounded-full border border-white/10 bg-[#111014]/75 px-3 py-1.5 font-ui text-[11px] text-white/55 shadow-md backdrop-blur-lg transition hover:border-white/25 hover:text-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:bottom-5 sm:left-5"
           aria-label={isFrench ? "Modifier les préférences de confidentialité" : "Change privacy preferences"}
         >
-          {isFrench ? "Confidentialité" : "Privacy settings"}
+          {isFrench ? "Confidentialité" : "Privacy"}
         </button>
       )}
     </>
