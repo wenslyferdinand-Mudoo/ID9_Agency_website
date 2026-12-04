@@ -77,6 +77,16 @@ jobs:
           from pymongo.uri_parser import parse_uri
 
           uri = os.environ.get("ID9_ATLAS_STAGING_URI", "").strip()
+
+          # Report this runner's public egress IP for comparison with the Atlas
+          # Network Access list. This is public network metadata, not a secret.
+          try:
+              from urllib.request import urlopen
+              with urlopen("https://api.ipify.org", timeout=8) as response:
+                  print(f"GitHub Actions runner public egress IPv4: {response.read().decode('ascii').strip()}")
+          except Exception as exc:
+              print(f"Runner egress IP lookup unavailable: {type(exc).__name__}: {exc}")
+
           if not uri:
               print("Atlas URI absent; connectivity diagnostic skipped.")
               raise SystemExit(0)
