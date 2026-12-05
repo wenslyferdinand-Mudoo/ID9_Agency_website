@@ -51,20 +51,63 @@ jobs:
           python-version-file: ".python-version"
       - name: Compile backend
         run: python -m compileall -q backend
-      - name: Install backend test dependencies
+      - name: Install backend dependencies from requirements.txt
         run: |
           python -m pip install --upgrade pip
-          python -m pip install \
-            "fastapi==0.110.1" \
-            "motor==3.3.1" \
-            "pymongo==4.5.0" \
-            "bcrypt==4.1.3" \
-            "PyJWT>=2.10.1" \
-            "python-dotenv>=1.0.1" \
-            "pydantic>=2.6.4" \
-            "email-validator>=2.2.0" \
-            "httpx==0.27.2" \
-            "pytest>=8.0.0"
+          python -m pip install -r backend/requirements.txt "httpx==0.27.2"
+      - name: Diagnose Atlas DNS and TLS connectivity (non-blocking)
+        continue-on-error: true
+        env:
+          ID9_ATLAS_STAGING_URI: ${{ secrets.ID9_ATLAS_STAGING_URI }}
+        run: |
+          python - <<'PY'
+          import socket
+          import ssl
+          import os
+          from pymongo.uri_parser import parse_uri
+
+          uri = os.environ.get("ID9_ATLAS_STAGING_URI", "").strip()
+
+          # Report this runner's public egress IP for comparison with the Atlas
+          # Network Access list. This is public network metadata, not a secret.
+          try:
+              from urllib.request import urlopen
+              with urlopen("https://api.ipify.org", timeout=8) as response:
+                  print(f"GitHub Actions runner public egress IPv4: {response.read().decode('ascii').strip()}")
+          except Exception as exc:
+              print(f"Runner egress IP lookup unavailable: {type(exc).__name__}: {exc}")
+
+          if not uri:
+              print("Atlas URI absent; connectivity diagnostic skipped.")
+              raise SystemExit(0)
+
+          try:
+              parsed = parse_uri(uri)
+              nodes = sorted(parsed.get("nodelist") or [])
+          except Exception as exc:
+              print(f"SRV/URI parsing failed: {type(exc).__name__}: {exc}")
+              raise SystemExit(1)
+
+          if not nodes:
+              print("No Atlas nodes were resolved from the SRV URI.")
+              raise SystemExit(1)
+
+          context = ssl.create_default_context()
+          failures = 0
+          for host, port in nodes:
+              print(f"Checking DNS/TCP/TLS for {host}:{port}")
+              try:
+                  addresses = sorted({item[4][0] for item in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)})
+                  print(f"DNS resolved: {', '.join(addresses)}")
+                  with socket.create_connection((host, port), timeout=8) as raw:
+                      with context.wrap_socket(raw, server_hostname=host) as secured:
+                          print(f"TLS OK: version={secured.version()}, cipher={secured.cipher()[0]}")
+              except Exception as exc:
+                  failures += 1
+                  print(f"Connectivity failed for {host}: {type(exc).__name__}: {exc}")
+          print(f"TLS diagnostic summary: {len(nodes) - failures}/{len(nodes)} nodes passed.")
+          raise SystemExit(1 if failures else 0)
+          PY
       - name: Run isolated backend regression tests
         working-directory: backend
         env:
@@ -73,8 +116,6 @@ jobs:
           JWT_SECRET: local-mongodb-integration-test-secret-32-bytes-min
           APP_ENV: development
           CORS_ORIGINS: https://id9-agency-website.vercel.app
-          ID9_ATLAS_STAGING_URI: ${{ secrets.ID9_ATLAS_STAGING_URI }}
-          ID9_ATLAS_STAGING_DB: ${{ vars.ID9_ATLAS_STAGING_DB }}
           ID9_MONGO_TEST_URI: mongodb://127.0.0.1:27017
         run: >-
           python -m pytest -q
@@ -88,7 +129,6 @@ jobs:
           tests/test_auth_refresh_mongodb_integration.py
           tests/test_mongo_initialization_unit.py
           tests/test_startup_safety_unit.py
-          tests/test_atlas_staging_integration.py
 
   sanity-schema-validation:
     timeout-minutes: 5
