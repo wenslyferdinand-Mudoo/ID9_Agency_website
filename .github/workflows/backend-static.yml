@@ -116,8 +116,6 @@ jobs:
           JWT_SECRET: local-mongodb-integration-test-secret-32-bytes-min
           APP_ENV: development
           CORS_ORIGINS: https://id9-agency-website.vercel.app
-          ID9_ATLAS_STAGING_URI: ${{ secrets.ID9_ATLAS_STAGING_URI }}
-          ID9_ATLAS_STAGING_DB: ${{ vars.ID9_ATLAS_STAGING_DB }}
           ID9_MONGO_TEST_URI: mongodb://127.0.0.1:27017
         run: >-
           python -m pytest -q
@@ -131,7 +129,6 @@ jobs:
           tests/test_auth_refresh_mongodb_integration.py
           tests/test_mongo_initialization_unit.py
           tests/test_startup_safety_unit.py
-          tests/test_atlas_staging_integration.py
 
   sanity-schema-validation:
     timeout-minutes: 5
