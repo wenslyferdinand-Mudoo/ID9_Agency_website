@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import api, { formatApiError } from "@/lib/api";
+import { useCallback, useEffect, useState } from "react";
+import api, { formatApiError, safeArray } from "@/lib/api";
 import { Pencil, Trash2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,11 +24,26 @@ export default function AdminPortfolio() {
   const [items, setItems] = useState([]);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
-  const load = () => api.get("/portfolio").then((r) => setItems(r.data));
-  useEffect(() => {
-    load();
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const response = await api.get("/portfolio");
+      if (!Array.isArray(response.data)) throw new Error("Unexpected Portfolio response.");
+      setItems(safeArray(response.data));
+    } catch (error) {
+      setLoadError(formatApiError(error.response?.data?.detail) || error.message || "Unable to load Portfolio projects.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const openNew = () => {
     setForm(EMPTY);
@@ -41,6 +56,8 @@ export default function AdminPortfolio() {
   const close = () => setEditing(null);
 
   const onSave = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
       const payload = {
         ...form,
@@ -55,17 +72,27 @@ export default function AdminPortfolio() {
       else await api.put(`/portfolio/${editing}`, payload);
       toast.success("Saved");
       close();
-      load();
+      await load();
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail) || "Save failed");
+    } finally {
+      setSaving(false);
     }
   };
 
   const onDelete = async (id) => {
-    if (!window.confirm("Delete this project?")) return;
-    await api.delete(`/portfolio/${id}`);
-    toast.success("Deleted");
-    load();
+    if (deletingId) return;
+    if (!window.confirm("Delete this project permanently? This action cannot be undone.")) return;
+    setDeletingId(id);
+    try {
+      await api.delete("/portfolio/" + id);
+      toast.success("Project deleted");
+      await load();
+    } catch (error) {
+      toast.error(formatApiError(error.response?.data?.detail) || "Delete failed. The project was not confirmed as deleted.");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
@@ -83,6 +110,19 @@ export default function AdminPortfolio() {
         </button>
       </div>
 
+      {loading ? (
+        <div className="rounded-2xl border border-white/10 bg-ink-700/30 p-8 text-center text-white/60" role="status">Loading Portfolio…</div>
+      ) : loadError ? (
+        <div className="rounded-2xl border border-red-400/20 bg-red-400/5 p-6" role="alert">
+          <p className="text-sm text-red-200">{loadError}</p>
+          <button type="button" onClick={load} className="mt-4 min-h-11 rounded-full border border-white/15 px-4 text-sm">Retry</button>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border border-white/10 bg-ink-700/30 p-8 text-center">
+          <p className="font-medium text-white/80">No Portfolio projects yet</p>
+          <p className="mt-1 text-sm text-white/45">Create your first project to populate this section.</p>
+        </div>
+      ) : (
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
         {items.map((p) => (
           <div key={p.id} className="bg-ink-700/50 border border-white/[0.06] rounded-2xl overflow-hidden">
@@ -105,6 +145,7 @@ export default function AdminPortfolio() {
                 </button>
                 <button
                   onClick={() => onDelete(p.id)}
+                  disabled={deletingId !== null}
                   className="inline-flex items-center justify-center gap-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-full py-1.5 px-3 text-xs font-ui"
                   data-testid={`admin-delete-${p.slug}`}
                 >
@@ -115,11 +156,12 @@ export default function AdminPortfolio() {
           </div>
         ))}
       </div>
+      )}
 
       {editing && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md grid place-items-center p-4" data-testid="admin-portfolio-modal">
           <div className="bg-ink-800 border border-white/10 rounded-3xl w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-8 relative">
-            <button onClick={close} className="absolute top-4 right-4 text-white/60 hover:text-white">
+            <button onClick={close} disabled={saving} className="absolute top-4 right-4 text-white/60 hover:text-white disabled:opacity-40">
               <X className="w-5 h-5" />
             </button>
             <h2 className="font-display text-3xl font-black tracking-tighter mb-6">
@@ -164,15 +206,16 @@ export default function AdminPortfolio() {
               </label>
             </div>
             <div className="mt-8 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
-              <button onClick={close} className="min-h-11 px-5 py-2 font-ui text-sm text-white/70">
+              <button onClick={close} disabled={saving} className="min-h-11 px-5 py-2 font-ui text-sm text-white/70 disabled:opacity-40">
                 Cancel
               </button>
               <button
                 onClick={onSave}
-                className="min-h-11 rounded-full bg-orange_impact px-6 py-2.5 font-ui text-sm font-semibold text-ink-900"
+                disabled={saving}
+                className="min-h-11 rounded-full bg-orange_impact px-6 py-2.5 font-ui text-sm font-semibold text-ink-900 disabled:cursor-wait disabled:opacity-60"
                 data-testid="admin-portfolio-save"
               >
-                Save
+                {saving ? "Saving…" : "Save"}
               </button>
             </div>
           </div>
