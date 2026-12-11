@@ -39,7 +39,11 @@ Créer une mémoire centrale, un journal chronologique et des règles de mise à
 - La création des documents doit être confirmée par le commit GitHub et la revue de la PR dédiée.
 
 ### Statut
-**En cours — documentation préparée sur une branche dédiée ; commit/PR et validation non encore confirmés.**
+**PR :** [#110](https://github.com/wenslyferdinand-Mudoo/ID9_Agency_website/pull/110), ouverte en Draft. HEAD initial : 5cc5d7e2fa2bacc5a5bb1f96b28188ac54f718b7. Commentaire de suivi ajouté à la PR.
+
+**Vérification après création :** GitHub confirme 3 fichiers ajoutés (275 lignes), PR ouverte, non fusionnée et mergeable=true au moment de la lecture. Sur 4 checks observés, 2 étaient SUCCESS et 2 encore IN_PROGRESS ; aucune validation globale CI n'est donc déclarée.
+
+**En cours — documentation proposée dans la PR #110 ; CI partiellement en cours, revue et validation humaine restantes.**
 
 ### Prochaine action
 Créer et vérifier une PR documentaire vers main, sans la fusionner. La fusion reste soumise à la validation explicite du fondateur.
