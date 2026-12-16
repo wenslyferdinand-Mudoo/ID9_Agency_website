@@ -5,14 +5,15 @@ jest.mock("@sanity/client", () => ({
 jest.mock("./sanity", () => ({
   SANITY_CONFIG: { projectId: "test", dataset: "test", apiVersion: "2025-01-01" },
   sanityClient: { fetch: jest.fn() },
-  imageUrl: jest.fn(() => "https://cdn.example/image"),
+  // Plain function on purpose: CRA enables Jest `resetMocks`, which would wipe a jest.fn() implementation before each test.
+  imageUrl: (source, width) => `https://cdn.example/image-${width}`,
 }));
 
 jest.mock("./founder-projects", () => ({
   MUDOO_PORTFOLIO_MEDIA: { cover: "", gallery: [] },
 }));
 
-import { normalizePortfolio } from "./portfolio";
+import { normalizePortfolio, getPortfolioCardImageLoading } from "./portfolio";
 
 const sourceDocument = {
   _id: "portfolio.cdmg",
@@ -99,5 +100,44 @@ describe("normalizePortfolio bilingual localization", () => {
     expect(project.title).toBe(sourceDocument.title);
     expect(project.summary).toBe(sourceDocument.summary);
     expect(project.gallery[0].alt).toBe("English alternative text");
+  });
+});
+
+describe("portfolio cover image sizing", () => {
+  it("keeps a full-resolution case-study cover and a smaller card thumbnail", () => {
+    const project = normalizePortfolio(
+      { _id: "portfolio.sample", title: "Sample", coverImage: { asset: { _ref: "image-sample" } } },
+      "en"
+    );
+
+    expect(project.cover_image).toBe("https://cdn.example/image-1600");
+    expect(project.cover_thumbnail).toBe("https://cdn.example/image-960");
+    expect(project.cover_thumbnail_srcset).toBe(
+      "https://cdn.example/image-480 480w, https://cdn.example/image-720 720w, https://cdn.example/image-960 960w"
+    );
+  });
+});
+ 
+describe("portfolio card image loading priority", () => {
+  it("prioritizes only the first visible card and eagerly loads the second", () => {
+    expect(getPortfolioCardImageLoading(0)).toEqual({
+      loading: "eager",
+      fetchPriority: "high",
+    });
+    expect(getPortfolioCardImageLoading(1)).toEqual({
+      loading: "eager",
+      fetchPriority: "auto",
+    });
+  });
+
+  it("lazy-loads cards after the initial viewport and invalid indexes", () => {
+    expect(getPortfolioCardImageLoading(2)).toEqual({
+      loading: "lazy",
+      fetchPriority: "auto",
+    });
+    expect(getPortfolioCardImageLoading(-1)).toEqual({
+      loading: "lazy",
+      fetchPriority: "auto",
+    });
   });
 });

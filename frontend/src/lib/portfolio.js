@@ -214,6 +214,12 @@ export function normalizePortfolio(doc, lang = 'en') {
     ...doc,
     id: doc._id,
     cover_image: isMudoo ? MUDOO_PORTFOLIO_MEDIA.cover : (doc.coverImage ? imageUrl(doc.coverImage, 1600) : ''),
+    // Smaller uncropped derivative for portfolio cards; retain full cover for case-study heroes.
+    cover_thumbnail: isMudoo ? MUDOO_PORTFOLIO_MEDIA.cover : (doc.coverImage ? imageUrl(doc.coverImage, 960) : ''),
+    // Let the browser select the smallest suitable Sanity derivative per viewport/DPR.
+    cover_thumbnail_srcset: !isMudoo && doc.coverImage
+      ? [480, 720, 960].map((width) => `${imageUrl(doc.coverImage, width)} ${width}w`).join(', ')
+      : '',
     gallery: gallery.length > 0
       ? gallery.map((g) => ({
           _key: g?._key,
@@ -257,6 +263,19 @@ export function normalizePortfolio(doc, lang = 'en') {
       .filter((link) => link.label && link.url)
       .concat(verifiedExternalLinks),
   }
+}
+
+/**
+ * Keep the first card image discoverable as the likely LCP candidate, eagerly
+ * fetch the second visible card without competing for high priority, and defer
+ * all remaining card images until they approach the viewport.
+ */
+export function getPortfolioCardImageLoading(index) {
+  const validIndex = Number.isInteger(index) && index >= 0;
+  return {
+    loading: validIndex && index < 2 ? "eager" : "lazy",
+    fetchPriority: index === 0 ? "high" : "auto",
+  };
 }
 
 export async function fetchPortfolioList(lang = 'en') {

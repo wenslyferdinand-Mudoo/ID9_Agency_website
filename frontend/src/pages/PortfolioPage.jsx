@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import api, { safeArray } from "@/lib/api";
-import { fetchPortfolioList } from "@/lib/portfolio";
+import { fetchPortfolioList, getPortfolioCardImageLoading } from "@/lib/portfolio";
 import RevealText from "@/components/site/RevealText";
 import FinalCTA from "@/components/sections/FinalCTA";
 import { useI18n } from "@/lib/i18n";
@@ -166,7 +166,7 @@ export default function PortfolioPage() {
                     data-testid={`portfolio-grid-card-${p.slug}`}
                   >
                     <Link to={"/portfolio/" + p.slug} className="flex h-full flex-col focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange_impact">
-                      <PortfolioCover project={p} lang={lang} />
+                      <PortfolioCover project={p} lang={lang} index={i} />
                       <div className="flex flex-1 flex-col p-5 sm:p-6">
                         <div className="mb-3 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-ui text-[10px] font-semibold uppercase leading-relaxed tracking-[0.18em] text-orange_impact">
@@ -204,7 +204,7 @@ export default function PortfolioPage() {
             </div>
           )}
           {!isLoading && filtered.length === 0 && (
-            <p className="py-20 text-center font-ui text-white/50">{t("wk.empty")}</p>
+            <p className="py-20 text-center font-ui text-white/50" role="status" aria-live="polite">{t("wk.empty")}</p>
           )}
         </div>
       </section>
@@ -241,18 +241,22 @@ function getCategoryLabel(category, lang) {
   return labels[value] || (category || "");
 }
 
-function PortfolioCover({ project, lang }) {
+function PortfolioCover({ project, lang, index = -1 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const title = typeof project.title === "string" ? project.title : "";
-  const imageUrl = typeof project.cover_image === "string" ? project.cover_image : "";
+  const imageUrl = (typeof project.cover_thumbnail === "string" && project.cover_thumbnail) || (typeof project.cover_image === "string" ? project.cover_image : "");
+  const imageLoading = getPortfolioCardImageLoading(index);
 
   return (
     <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-ink-800">
       {imageUrl && !imageFailed ? (
         <img
           src={imageUrl}
+          srcSet={project.cover_thumbnail_srcset || undefined}
+          sizes="(min-width: 1280px) calc((min(100vw, 80rem) - 7rem) / 3), (min-width: 768px) calc((100vw - 5.5rem) / 2), (min-width: 640px) calc((100vw - 4.25rem) / 2), calc(100vw - 2rem)"
           alt={title}
-          loading="lazy"
+          loading={imageLoading.loading}
+          fetchPriority={imageLoading.fetchPriority}
           decoding="async"
           onError={() => setImageFailed(true)}
           className="h-full w-full object-contain transition-opacity duration-500 group-hover:opacity-90"
