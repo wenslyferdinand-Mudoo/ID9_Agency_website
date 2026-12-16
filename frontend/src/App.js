@@ -17,6 +17,7 @@ import ScrollProgress from "@/components/site/ScrollProgress";
 import TopContactBar from "@/components/site/TopContactBar";
 import MobileBottomBar from "@/components/site/MobileBottomBar";
 import ErrorBoundary from "@/components/site/ErrorBoundary";
+import AnalyticsConsent, { AnalyticsTracker } from "@/components/site/AnalyticsConsent";
 
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const AboutPage = lazy(() => import("@/pages/AboutPage"));
@@ -60,6 +61,8 @@ function App() {
                 <Preloader />
                 <ScrollProgress />
                 <ScrollToTop />
+                <AnalyticsTracker />
+                <AnalyticsConsent />
                 <RouteSeo />
                 <TopContactBar />
                 <Navigation />

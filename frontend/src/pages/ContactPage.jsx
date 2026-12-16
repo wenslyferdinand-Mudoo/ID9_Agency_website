@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Mail, MessageCircle, MapPin, Instagram, Facebook, Music2, Check, ArrowUpRight } from "lucide-react";
@@ -8,6 +8,7 @@ import { BRAND, whatsappLink } from "@/lib/brand";
 import GlowOrb from "@/components/site/GlowOrb";
 import RevealText from "@/components/site/RevealText";
 import { useI18n } from "@/lib/i18n";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 
 const BUDGETS = ["< $5k", "$5k – $15k", "$15k – $50k", "$50k – $150k", "$150k+"];
 const SERVICES = [
@@ -52,6 +53,7 @@ export default function ContactPage() {
     }, 120);
     return () => window.clearTimeout(timer);
   }, [location.pathname, location.hash]);
+  const formStarted = useRef(false);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -81,6 +83,7 @@ export default function ContactPage() {
       );
       const response = await api.post("/contact", payload);
       setDeliveryWarning(response?.data?.email_status === "failed");
+      trackAnalyticsEvent("generate_lead", { method: "website_contact_form" });
       setSent(true);
       toast.success(t("co.received"));
     } catch (e) {
@@ -213,7 +216,12 @@ export default function ContactPage() {
                   </a>
                 </motion.div>
               ) : (
-                <form id="contact-form" tabIndex="-1" autoComplete="on" onSubmit={submit} className="space-y-6 scroll-mt-28 focus:outline-none" data-testid="contact-form" aria-busy={submitting}>
+                <form id="contact-form" tabIndex="-1" autoComplete="on" onFocusCapture={() => {
+                  if (!formStarted.current) {
+                    formStarted.current = true;
+                    trackAnalyticsEvent("contact_form_start", { form_id: "contact-form" });
+                  }
+                }} onSubmit={submit} className="space-y-6 scroll-mt-28 focus:outline-none" data-testid="contact-form" aria-busy={submitting}>
                   <div className="grid gap-5 sm:gap-6 md:grid-cols-2">
                     <Field label={t("co.field.name")} name="name" value={form.name} onChange={onChange("name")} testid="contact-input-name" required autoComplete="name" />
                     <Field
