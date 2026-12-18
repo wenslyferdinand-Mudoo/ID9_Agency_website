@@ -108,6 +108,21 @@ jobs:
           print(f"TLS diagnostic summary: {len(nodes) - failures}/{len(nodes)} nodes passed.")
           raise SystemExit(1 if failures else 0)
           PY
+      - name: Validate isolated Atlas staging test configuration
+        env:
+          ID9_ATLAS_STAGING_URI: ${{ secrets.ID9_ATLAS_STAGING_URI }}
+          ID9_ATLAS_STAGING_DB: ${{ vars.ID9_ATLAS_STAGING_DB }}
+        run: |
+          python - <<'PY'
+          import os
+          uri = os.environ.get("ID9_ATLAS_STAGING_URI", "").strip()
+          database = os.environ.get("ID9_ATLAS_STAGING_DB", "").strip()
+          if not uri:
+              raise SystemExit("Required Atlas staging URI is not configured.")
+          if not database.startswith("id9_staging_test_"):
+              raise SystemExit("Atlas staging database must use the id9_staging_test_ prefix.")
+          print("Atlas staging test configuration validated; values withheld.")
+          PY
       - name: Run isolated backend regression tests
         working-directory: backend
         env:
@@ -117,6 +132,8 @@ jobs:
           APP_ENV: development
           CORS_ORIGINS: https://id9-agency-website.vercel.app
           ID9_MONGO_TEST_URI: mongodb://127.0.0.1:27017
+          ID9_ATLAS_STAGING_URI: ${{ secrets.ID9_ATLAS_STAGING_URI }}
+          ID9_ATLAS_STAGING_DB: ${{ vars.ID9_ATLAS_STAGING_DB }}
         run: >-
           python -m pytest -q
           tests/test_admin_provisioning_unit.py
@@ -129,6 +146,8 @@ jobs:
           tests/test_auth_refresh_mongodb_integration.py
           tests/test_mongo_initialization_unit.py
           tests/test_startup_safety_unit.py
+          # Real Atlas integration remains part of the blocking backend gate.
+          tests/test_atlas_staging_integration.py
 
   sanity-schema-validation:
     timeout-minutes: 5
